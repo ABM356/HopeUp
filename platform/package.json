@@ -1,0 +1,8 @@
+{
+  "name": "hopeup-platform",
+  "version": "1.0.0",
+  "description": "HOPEUP Academy + Bug Hunter platform",
+  "private": true,
+  "engines": { "node": ">=18" },
+  "scripts": { "start": "node server.js" }
+}

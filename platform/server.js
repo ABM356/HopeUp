@@ -13,10 +13,21 @@ const crypto = require('crypto');
 const PORT = process.env.PORT || 8090;
 const ROOT = __dirname;
 const PUB = path.join(ROOT, 'public');
-const EDU = path.join(ROOT, '..', 'education');
-const DB_FILE = path.join(ROOT, 'data', 'db.json');
-const SECRET = process.env.HOPEUP_SECRET || 'change-me-in-production';
+// course content: env override, else sibling ../education, else bundled ./education
+function resolveEdu() {
+  for (const c of [process.env.EDU_DIR, path.join(ROOT, '..', 'education'), path.join(ROOT, 'education')]) {
+    try { if (c && fs.existsSync(path.join(c, 'curriculum.json'))) return c; } catch {}
+  }
+  return path.join(ROOT, '..', 'education');
+}
+const EDU = resolveEdu();
+const DB_FILE = process.env.DB_FILE || path.join(ROOT, 'data', 'db.json');
 const BASE_URL = process.env.BASE_URL || `http://localhost:${PORT}`;
+const SECURE = BASE_URL.startsWith('https://');            // https deploy → Secure cookies
+// A strong secret is mandatory in production; refuse the default over https.
+const SECRET = process.env.HOPEUP_SECRET || (SECURE ? null : 'dev-only-insecure-secret');
+if (!SECRET) { console.error('FATAL: set HOPEUP_SECRET to a long random value for https deployments.'); process.exit(1); }
+const COOKIE = `HttpOnly; Path=/; SameSite=Lax; Max-Age=604800${SECURE ? '; Secure' : ''}`;
 // Payments (Stripe) — set these in the environment to enable real checkout.
 const STRIPE_KEY = process.env.STRIPE_SECRET_KEY || '';
 const PRICE_PRO = process.env.STRIPE_PRICE_PRO || '';         // a Stripe Price ID
@@ -127,27 +138,48 @@ async function stripe(endpoint, data) {
 const id = (pre) => pre + '-' + crypto.randomBytes(5).toString('hex');
 
 // ---------- server ----------
+const SEC_HEADERS = {
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'SAMEORIGIN',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Permissions-Policy': 'geolocation=(), microphone=(), camera=()',
+  'Content-Security-Policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; frame-ancestors 'self'",
+};
+// simple in-memory rate limiter (per IP+bucket)
+const RL = new Map();
+function rateLimit(ip, bucket, max, windowMs) {
+  const k = ip + '|' + bucket; const now = Date.now();
+  const e = RL.get(k) || { n: 0, reset: now + windowMs };
+  if (now > e.reset) { e.n = 0; e.reset = now + windowMs; }
+  e.n++; RL.set(k, e);
+  return e.n <= max;
+}
 const server = http.createServer(async (req, res) => {
+  const _wh = res.writeHead.bind(res);
+  res.writeHead = (code, headers = {}) => _wh(code, { ...SEC_HEADERS, ...headers });
+  const ip = (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket.remoteAddress || 'ip';
   const url = new URL(req.url, BASE_URL);
   const p = url.pathname;
 
   // ---- API ----
   if (p === '/api/register' && req.method === 'POST') {
+    if (!rateLimit(ip, 'register', 5, 600000)) return json(res, 429, { error: 'Too many attempts. Try again later.' });
     const { name, email, password } = await body(req);
     if (!name || !email || !password || password.length < 6) return json(res, 400, { error: 'Name, email, and a 6+ char password required.' });
     const key = email.toLowerCase();
     if (DB.users[key]) return json(res, 409, { error: 'An account with that email already exists.' });
     DB.users[key] = { name, email: key, handle: uniqueHandle(name || key), pw: hashPw(password), progress: [], xp: 0, joined: new Date().toISOString(), plan: 'student' };
     saveDB(DB);
-    return json(res, 200, { ok: true }, { 'Set-Cookie': `hopeup=${makeToken(key)}; HttpOnly; Path=/; SameSite=Lax; Max-Age=604800` });
+    return json(res, 200, { ok: true }, { 'Set-Cookie': `hopeup=${makeToken(key)}; ${COOKIE}` });
   }
   if (p === '/api/login' && req.method === 'POST') {
+    if (!rateLimit(ip, 'login', 10, 600000)) return json(res, 429, { error: 'Too many attempts. Try again later.' });
     const { email, password } = await body(req); const key = (email || '').toLowerCase();
     const u = DB.users[key];
     if (!u || !checkPw(password, u.pw)) return json(res, 401, { error: 'Invalid email or password.' });
-    return json(res, 200, { ok: true }, { 'Set-Cookie': `hopeup=${makeToken(key)}; HttpOnly; Path=/; SameSite=Lax; Max-Age=604800` });
+    return json(res, 200, { ok: true }, { 'Set-Cookie': `hopeup=${makeToken(key)}; ${COOKIE}` });
   }
-  if (p === '/api/logout') { return json(res, 200, { ok: true }, { 'Set-Cookie': 'hopeup=; HttpOnly; Path=/; Max-Age=0' }); }
+  if (p === '/api/logout') { return json(res, 200, { ok: true }, { 'Set-Cookie': `hopeup=; HttpOnly; Path=/; Max-Age=0${SECURE ? '; Secure' : ''}` }); }
 
   if (p === '/api/me') {
     const email = userFromReq(req); if (!email) return json(res, 401, { error: 'not logged in' });
@@ -407,7 +439,7 @@ function profileHTML(u) {
 function certHTML(c) {
   const date = new Date(c.issued).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
   const verify = `${BASE_URL}/verify.html?code=${c.code}`;
-  return `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>HOPEUP Certificate — ${c.name}</title>
+  return `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>HOPEUP Certificate — ${esc(c.name)}</title>
 <style>
   @page{size:landscape}
   body{margin:0;background:#06101f;font-family:'Space Grotesk',Georgia,serif;color:#E6F1FF;display:grid;place-items:center;min-height:100vh}
