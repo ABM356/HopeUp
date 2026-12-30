@@ -154,3 +154,9 @@ code{font-family:'JetBrains Mono',monospace;background:rgba(0,229,160,.12);color
   .nav__cta .btn--ghost{display:none}
   .stats{gap:26px}
 }
+
+/* voice mic button */
+.ai__mic{width:42px;border:1px solid var(--line);background:var(--card);border-radius:10px;cursor:pointer;font-size:16px;transition:.2s}
+.ai__mic:hover{border-color:var(--p)}
+.ai__mic.rec{background:var(--sig);border-color:var(--sig);animation:pulse 1s infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(255,93,93,.5)}50%{box-shadow:0 0 0 7px rgba(255,93,93,0)}}

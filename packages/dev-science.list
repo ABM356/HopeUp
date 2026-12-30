@@ -1,0 +1,13 @@
+# Dev + data-science runtimes
+golang
+rustc
+cargo
+default-jdk
+nodejs
+npm
+python3-pip
+jupyter
+python3-pandas
+python3-numpy
+python3-scipy
+sqlite3

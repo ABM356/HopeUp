@@ -50,8 +50,8 @@ DESK
 
 # Also ship the CLI, courses, engagements and AI prompts into the live system.
 mkdir -p "$INC/usr/local/bin" "$INC/opt/hopeup"
-cp "$REPO/bin/hopeup" "$REPO/bin/hopeup-learn-check" "$REPO/bin/hopeup-scan" "$REPO/bin/hopeup-filescan" "$INC/usr/local/bin/"
-chmod +x "$INC/usr/local/bin/hopeup" "$INC/usr/local/bin/hopeup-learn-check" "$INC/usr/local/bin/hopeup-scan" "$INC/usr/local/bin/hopeup-filescan"
+cp "$REPO"/bin/hopeup* "$INC/usr/local/bin/"
+chmod +x "$INC"/usr/local/bin/hopeup*
 cp -r "$REPO/education" "$REPO/engagements" "$REPO/ai" "$REPO/packages" "$INC/opt/hopeup/"
 echo 'export HOPEUP_ROOT=/opt/hopeup' >> "$INC/etc/skel/.zshrc"
 

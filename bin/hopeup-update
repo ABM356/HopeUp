@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# hopeup update — refresh HOPEUP (tools + the HOPEUP project) like Kali updates.
+set -uo pipefail
+echo "[*] Updating system packages (sudo)..."
+sudo apt-get update && sudo apt-get -y upgrade
+REPO="${HOPEUP_SRC:-/opt/hopeup/src}"
+if [ -d "$REPO/.git" ]; then
+  echo "[*] Updating HOPEUP project at $REPO..."
+  git -C "$REPO" pull --ff-only && \
+  sudo install -m755 "$REPO"/bin/hopeup* /usr/local/bin/ && \
+  sudo cp -r "$REPO"/education "$REPO"/engagements "$REPO"/ai "$REPO"/packages /opt/hopeup/ && \
+  echo "[*] HOPEUP CLI + content updated."
+else
+  echo "[i] HOPEUP source not found at $REPO. Set HOPEUP_SRC to your git clone to self-update the CLI."
+fi
+echo "[✓] Update complete."

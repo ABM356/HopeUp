@@ -18,6 +18,10 @@ usage(){
   hopeup tools [category]                          list installed toolset
   hopeup scan [path]                               code review / vuln finding
   hopeup filescan <file>                           hidden-malware / stego analysis
+  hopeup hl                                        colorize tool output (pipe into it)
+  hopeup view <image>                              show an image in the terminal
+  hopeup shot <url> [out.png]                      screenshot a website
+  hopeup update                                    update HOPEUP + tools (like Kali)
 USAGE
   hr
 }
@@ -54,6 +58,10 @@ case "${1:-}" in
       [ -n "${2:-}" ] && [[ "$l" != *"$2"* ]] && continue
       printf "${C_P}%s${C_0}\n" "$(basename "$l" .list)"; grep -vE '^\s*(#|$)' "$l" | sed 's/^/  /'
     done ;;
+  hl)       shift; exec hopeup-highlight "$@" ;;
+  view)     shift; exec hopeup-view "$@" ;;
+  shot)     shift; exec hopeup-shot "$@" ;;
+  update)   exec hopeup-update ;;
   scan)     shift; exec hopeup-scan "$@" ;;
   filescan) shift; exec hopeup-filescan "$@" ;;
   *) usage ;;
