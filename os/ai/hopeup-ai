@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# hopeup-ai — offline AI assistant for HOPEUP OS.
+# Grounds answers in the local HOPEUP cheatsheets and runs a local model via
+# Ollama, so nothing leaves the machine. For authorized testing & learning only.
+#
+#   hopeup-ai "how do I kerberoast a user?"
+#   hopeup-ai              # interactive
+#
+set -euo pipefail
+ROOT="${HOPEUP_ROOT:-/opt/hopeup}"
+SHEETS="${ROOT}/cheatsheets"
+MODEL="${HOPEUP_AI_MODEL:-llama3.2}"
+
+RST=$'\e[0m'; G=$'\e[38;5;49m'; D=$'\e[2m'
+
+have_ollama() { command -v ollama >/dev/null 2>&1; }
+
+# Pull the most relevant cheatsheet text for the question (keyword overlap).
+context_for() {
+  local q="$1" best="" bestscore=0
+  [ -d "$SHEETS" ] || return 0
+  for f in "$SHEETS"/*.md; do
+    local score; score=$(tr 'A-Z' 'a-z' <"$f" | grep -oiE "$(echo "$q" | tr 'A-Z' 'a-z' | tr -cs 'a-z0-9' ' ' | tr ' ' '|' | sed 's/^|*//;s/|*$//')" 2>/dev/null | wc -l || echo 0)
+    if [ "${score:-0}" -gt "$bestscore" ]; then bestscore=$score; best=$f; fi
+  done
+  [ -n "$best" ] && { echo "### Reference: $(basename "$best" .md)"; sed -n '1,120p' "$best"; }
+}
+
+ask() {
+  local q="$1"
+  local ctx; ctx="$(context_for "$q" || true)"
+  local sys="You are HOPEUP, an assistant for AUTHORIZED penetration testing and security learning. Only help with authorized, legal testing. Prefer exact copy-paste commands. Ground answers in the reference below when relevant."
+  if have_ollama; then
+    printf '%s\n\n%s\n\nQuestion: %s\n' "$sys" "$ctx" "$q" | ollama run "$MODEL"
+  else
+    # Offline fallback: no model yet — surface the matching cheatsheet directly.
+    echo "${D}(local model not installed yet — run 'ollama pull ${MODEL}'. Showing the matching cheatsheet:)${RST}"
+    [ -n "$ctx" ] && echo "$ctx" || echo "No local reference found. Try: hopeup sheet <topic>"
+  fi
+}
+
+if [ $# -gt 0 ]; then
+  ask "$*"
+else
+  echo "${G}HOPEUP AI${RST} ${D}— offline assistant. Authorized testing only. Ctrl-D to exit.${RST}"
+  while IFS= read -r -p "$(printf '%s? %s' "$G" "$RST")" line; do
+    [ -z "$line" ] && continue
+    ask "$line"
+  done
+fi

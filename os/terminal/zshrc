@@ -1,0 +1,27 @@
+# HOPEUP OS — zsh
+export HOPEUP_ROOT=/opt/hopeup
+export EDITOR=nvim
+export PATH="$HOME/.local/bin:/usr/local/bin:$PATH"
+
+# history
+HISTFILE=~/.zsh_history; HISTSIZE=100000; SAVEHIST=100000
+setopt share_history hist_ignore_dups inc_append_history
+
+# colors / prompt
+autoload -Uz colors && colors
+command -v starship >/dev/null && eval "$(starship init zsh)"
+command -v fzf >/dev/null && source <(fzf --zsh) 2>/dev/null || true
+
+# tools
+alias ls='ls --color=auto'; alias ll='ls -lah'; alias grep='grep --color=auto'
+alias cat='bat -pp 2>/dev/null || cat'; alias vim='nvim'
+alias ports='ss -tulpn'; alias myip='curl -s ifconfig.me; echo'
+alias ipa="ip -br a"
+
+# HOPEUP helpers
+alias sheet='hopeup sheet'          # hopeup sheet exploitation
+alias ai='hopeup-ai'                # ai "how do I kerberoast?"
+alias hack='tmux new -s hack \; split-window -h \; split-window -v \; select-pane -t 0'  # split dashboard
+
+# scope reminder on each shell (authorized testing only)
+echo "\e[38;5;49m⚡ HOPEUP OS\e[0m — authorized testing only. Set your target:  \e[2mexport TARGET=...\e[0m"

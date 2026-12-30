@@ -1,0 +1,18 @@
+add_newline = true
+format = "[╭─](bold #18c6b5)$username$hostname$directory$git_branch$git_status$cmd_duration\n[╰─▶](bold #18c6b5) "
+[username]
+show_always = true
+style_user = "bold #6d5efc"
+format = "[$user]($style)"
+[hostname]
+ssh_only = false
+style = "bold #18c6b5"
+format = " @ [$hostname]($style) "
+[directory]
+style = "bold #00E5A0"
+truncation_length = 3
+[git_branch]
+style = "bold #ff7ac6"
+[cmd_duration]
+min_time = 500
+style = "yellow"

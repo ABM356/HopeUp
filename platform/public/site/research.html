@@ -24,6 +24,7 @@
 </style>
 </head>
 <body>
+<canvas id="fx" aria-hidden="true"></canvas>
 <header class="nav"><div class="wrap nav__inner">
   <a class="brand" href="index.html"><span class="brand__chev">▲</span>HOPEUP</a>
   <nav class="nav__links"><a href="index.html#features">Platform</a><a href="index.html#pricing">Pricing</a><a href="research.html">Recon</a></nav>
@@ -95,5 +96,6 @@ document.getElementById('rform').addEventListener('submit', async e=>{
   }catch(err){ t.textContent = 'Connect the HOPEUP AI backend to get live analysis (ai-proxy.js → Ollama).'; }
 });
 </script>
+<script src="fx.js" defer></script>
 </body>
 </html>

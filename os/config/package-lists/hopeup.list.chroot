@@ -1,0 +1,24 @@
+# HOPEUP OS package set — authorized security testing, learning & defense.
+# Desktop + base
+kali-desktop-xfce
+zsh tmux git curl wget vim neovim jq ripgrep fzf bat
+fonts-firacode fonts-powerline
+# Recon / scanning
+nmap masscan rustscan dnsutils whois theharvester recon-ng
+amass subfinder httpx-toolkit feroxbuster gobuster
+# Web
+burpsuite zaproxy sqlmap nikto whatweb wfuzz ffuf
+# Exploitation / post
+metasploit-framework netcat-traditional socat
+# Passwords / hashes
+hashcat john hydra seclists wordlists
+# Active Directory / Windows
+bloodhound.py netexec impacket-scripts responder
+# Wireless (authorized)
+aircrack-ng
+# Blue team / forensics / monitoring
+wireshark tshark tcpdump zeek suricata
+# Privacy (protect tester + client data)
+tor torsocks proxychains4 macchanger
+# Local AI runtime
+# (ollama is installed via firstboot hook, not apt)
