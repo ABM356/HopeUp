@@ -1,0 +1,6 @@
+# Blue-team / detection / purple exercises (defensive side of the package)
+suricata
+zeek
+wazuh-agent
+sysdig
+tcpflow

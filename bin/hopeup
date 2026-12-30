@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# HOPEUP control CLI — the friendly front door.
+set -euo pipefail
+ROOT="${HOPEUP_ROOT:-/opt/hopeup}"
+C_P='\033[38;2;0;229;160m'; C_R='\033[38;2;255;93;93m'; C_M='\033[38;2;91;122;153m'; C_0='\033[0m'
+hr(){ printf "${C_M}%s${C_0}\n" "────────────────────────────────────────────"; }
+banner(){ printf "${C_P}HOPEUP${C_0} ${C_M}· security & learning OS${C_0}\n"; }
+
+usage(){
+  banner; hr
+  cat <<USAGE
+  hopeup learn [status|list|open <track/module>]   learning tracks & progress
+  hopeup cheat <topic>                             copy-paste command cheatsheets
+  hopeup ai                                        local AI endpoints & models
+  hopeup engage new <client>                       start a pentest engagement
+  hopeup engage scope                              show current engagement scope
+  hopeup report build [engagement-dir]             render the report to PDF
+  hopeup tools [category]                          list installed toolset
+USAGE
+  hr
+}
+
+case "${1:-}" in
+  learn)
+    case "${2:-status}" in
+      list)   find "$ROOT/education" -name README.md | sed "s|$ROOT/education/||;s|/README.md||" | grep / | sort ;;
+      open)   less "$ROOT/education/${3:?track/module}/lab.md" ;;
+      status) echo "Progress tracking: run checks per module (see checks.yaml). Full tracker lands in v0.3." ;;
+    esac ;;
+  cheat)
+    t="${2:-}"; f="$ROOT/education/cheatsheets/${t}.md"
+    [ -f "$f" ] && { command -v batcat >/dev/null && batcat "$f" || cat "$f"; } \
+                || { echo "Cheatsheets:"; ls "$ROOT/education/cheatsheets/" | sed 's/.md$//'; } ;;
+  ai)
+    printf "  Chat UI  ${C_P}http://localhost:3000${C_0}\n  API      http://localhost:11434\n"
+    command -v ollama >/dev/null && ollama list 2>/dev/null || echo "  (start the stack: docker compose up -d)" ;;
+  engage)
+    case "${2:-}" in
+      new)  d="$HOME/workspace/engagements/${3:?client name}-$(date +%Y%m%d)"
+            mkdir -p "$d"; cp -n "$ROOT/engagements/templates/"* "$d/" 2>/dev/null || true
+            ln -sfn "$d" "$HOME/workspace/.current-engagement"
+            echo "Engagement created: $d"; echo "Next: edit 01-SCOPE.md and get written authorization." ;;
+      scope) cat "$HOME/workspace/.current-engagement/01-SCOPE.md" 2>/dev/null || echo "No active engagement. Run: hopeup engage new <client>" ;;
+      *) echo "usage: hopeup engage new <client> | scope" ;;
+    esac ;;
+  report)
+    [ "${2:-}" = build ] && exec "$ROOT/engagements/report/build-report.sh" "${3:-$HOME/workspace/.current-engagement}"
+    echo "usage: hopeup report build [engagement-dir]" ;;
+  tools)
+    for l in "$ROOT/packages/"*.list; do
+      [ -n "${2:-}" ] && [[ "$l" != *"$2"* ]] && continue
+      printf "${C_P}%s${C_0}\n" "$(basename "$l" .list)"; grep -vE '^\s*(#|$)' "$l" | sed 's/^/  /'
+    done ;;
+  *) usage ;;
+esac

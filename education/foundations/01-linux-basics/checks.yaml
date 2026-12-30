@@ -1,0 +1,11 @@
+module: foundations/01-linux-basics
+checks:
+  - id: workspace-exists
+    description: Lab workspace created
+    test: "test -d $HOME/workspace/lab01"
+  - id: script-runs
+    description: hi.sh is executable and runs
+    test: "test -x $HOME/workspace/lab01/hi.sh"
+  - id: files-created
+    description: Three practice files exist
+    test: "test $(ls $HOME/workspace/lab01/file*.txt 2>/dev/null | wc -l) -eq 3"

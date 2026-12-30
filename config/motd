@@ -1,0 +1,12 @@
+
+  ╦ ╦╔═╗╔═╗╔═╗╦ ╦╔═╗
+  ╠═╣║ ║╠═╝║╣ ║ ║╠═╝    Security & Learning OS  ·  Kali-derived
+  ╩ ╩╚═╝╩  ╚═╝╚═╝╩      authorized testing only · stay in scope
+
+   AI chat   → http://localhost:3000        (Open WebUI, local models)
+   VS Code   → http://localhost:8080        (code-server)
+   Ollama    → http://localhost:11434
+
+   `scope`      show your engagement scope       `hopeup-ai`  AI endpoints
+   `ll`         rich listing                      `ports`      open listeners
+

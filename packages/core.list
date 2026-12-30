@@ -1,0 +1,10 @@
+# Core desktop/CLI experience
+kali-linux-core
+net-tools
+iproute2
+openssh-client
+htop
+ripgrep
+fd-find
+bat
+eza

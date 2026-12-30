@@ -1,0 +1,5 @@
+# runtime / local
+docker/workspace/
+iso/live-build/
+*.iso
+*.log

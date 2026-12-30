@@ -1,0 +1,8 @@
+module: ai-security/01-llm-top10
+checks:
+  - id: vuln-app-exists
+    description: Vulnerable teaching app created
+    test: "test -f $HOME/workspace/vuln_app.py"
+  - id: notes-written
+    description: Findings note written
+    test: "grep -riq 'LLM01\\|prompt injection' $HOME/workspace 2>/dev/null"

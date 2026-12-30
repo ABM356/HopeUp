@@ -1,0 +1,10 @@
+# Productivity: real document editing, PDF, Excel
+libreoffice
+poppler-utils
+qpdf
+ocrmypdf
+pandoc
+texlive-xetex
+texlive-latex-recommended
+texlive-fonts-recommended
+fonts-dejavu

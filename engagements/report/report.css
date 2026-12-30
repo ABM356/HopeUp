@@ -1,0 +1,7 @@
+body{font-family:'DejaVu Sans',system-ui,sans-serif;max-width:48rem;margin:2rem auto;color:#0A1A2F;line-height:1.5}
+h1,h2,h3{color:#0A6B52}
+h1{border-bottom:3px solid #00E5A0;padding-bottom:.3rem}
+code,pre{font-family:'DejaVu Sans Mono',monospace;background:#f4f8f6}
+pre{padding:.75rem;border-left:3px solid #00E5A0;overflow:auto}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid #cdd;padding:.4rem .6rem}
+th{background:#00E5A0;color:#042}

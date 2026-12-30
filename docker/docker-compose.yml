@@ -1,0 +1,71 @@
+# HOPEUP full stack: workbench + local AI + browser VS Code.
+# Usage:  docker compose up -d   (run from the repo root or pass --project-directory ..)
+#
+# Build context is the parent dir so the Dockerfile can COPY config/ packages/ branding/.
+
+services:
+  hopeup:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    image: hopeup:latest
+    container_name: hopeup
+    hostname: hopeup
+    # Most tools work unprivileged. Wireless/raw-socket tooling needs host
+    # capabilities — uncomment deliberately, only in a lab you control.
+    # cap_add: ["NET_ADMIN", "NET_RAW"]
+    tty: true
+    stdin_open: true
+    volumes:
+      - ./workspace:/home/operator/workspace
+    networks: [hopeup-net]
+    restart: unless-stopped
+
+  ollama:
+    image: ollama/ollama:latest
+    container_name: hopeup-ollama
+    volumes:
+      - ollama-models:/root/.ollama
+    ports:
+      - "11434:11434"
+    networks: [hopeup-net]
+    restart: unless-stopped
+    # For NVIDIA GPUs, uncomment:
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices: [{ driver: nvidia, count: all, capabilities: [gpu] }]
+
+  open-webui:
+    image: ghcr.io/open-webui/open-webui:main
+    container_name: hopeup-ai
+    depends_on: [ollama]
+    environment:
+      - OLLAMA_BASE_URL=http://ollama:11434
+      - WEBUI_NAME=HOPEUP AI
+    volumes:
+      - openwebui-data:/app/backend/data
+    ports:
+      - "3000:8080"
+    networks: [hopeup-net]
+    restart: unless-stopped
+
+  code-server:
+    image: codercom/code-server:latest
+    container_name: hopeup-code
+    environment:
+      - PASSWORD=changeme   # set a real one before exposing this port
+    volumes:
+      - ./workspace:/home/coder/workspace
+    ports:
+      - "8080:8080"
+    networks: [hopeup-net]
+    restart: unless-stopped
+
+networks:
+  hopeup-net:
+    driver: bridge
+
+volumes:
+  ollama-models:
+  openwebui-data:

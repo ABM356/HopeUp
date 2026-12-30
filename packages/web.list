@@ -1,0 +1,11 @@
+# Web app testing & bug bounty
+burpsuite
+ffuf
+gobuster
+sqlmap
+nuclei
+amass
+subfinder
+whatweb
+nikto
+wpscan
