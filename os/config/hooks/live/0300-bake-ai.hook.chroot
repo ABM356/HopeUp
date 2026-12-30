@@ -1,0 +1,18 @@
+#!/bin/sh
+# Pull the local AI model during the chroot build so the ISO ships offline-ready.
+# Best-effort: if it can't run in the build chroot, firstboot still handles it.
+set -e
+. /etc/hopeup/ai.env 2>/dev/null || HOPEUP_AI_MODEL="llama3.2:3b"
+command -v ollama >/dev/null 2>&1 || { echo "ollama missing; model pulled on first boot"; exit 0; }
+echo "Baking local AI model: ${HOPEUP_AI_MODEL}"
+export OLLAMA_MODELS=/var/lib/ollama/models
+mkdir -p "$OLLAMA_MODELS"
+( ollama serve >/tmp/ollama.log 2>&1 & )
+sleep 5
+if ollama pull "${HOPEUP_AI_MODEL}"; then
+  echo "HOPEUP_AI_BAKED=1" >> /etc/hopeup/ai.env
+  echo "Model baked into image."
+else
+  echo "Bake failed (likely no network in chroot) — firstboot will pull it."
+fi
+pkill -f "ollama serve" 2>/dev/null || true

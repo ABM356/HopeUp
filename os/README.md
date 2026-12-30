@@ -20,14 +20,36 @@ assistant** wired into the HOPEUP cheatsheets.
 - **`hopeup` CLI:** the same command set as the platform (`hopeup sheet <topic>`)
 - **Branding:** boot splash, wallpaper, MOTD (`branding/`)
 
-## Build it (on a Debian/Kali host)
+## Build it
+
+**Option A — Docker (reproducible, works anywhere):**
 ```bash
-sudo apt update && sudo apt install -y live-build git
-cd os
-sudo ./build.sh            # produces hopeup-os-<date>-amd64.hybrid.iso
+cd hopeup                       # repo root
+docker build -f os/Dockerfile.build -t hopeup-os-builder .
+docker run --privileged -v "$PWD/os/dist:/hopeup/os/dist" hopeup-os-builder
+# → os/dist/hopeup-os-<ver>-amd64.hybrid.iso  (+ SHA256SUMS)
 ```
-The ISO boots as a live USB or in a VM. First boot runs `firstboot.sh` to pull the
-local AI model (optional, needs network once).
+
+**Option B — on a Debian/Kali host:**
+```bash
+sudo apt update && sudo apt install -y live-build git qemu-utils
+cd os && sudo ./build.sh
+```
+
+**Reproducible build** (pin the Kali archive to a snapshot):
+```bash
+sudo KALI_SNAPSHOT=20261215 ./build.sh
+```
+**Sign it:** `sudo HOPEUP_GPG_KEY=you@example.com ./build.sh` → `dist/SHA256SUMS.asc`.
+
+**Make a VM image** (QEMU qcow2 + VirtualBox OVA):
+```bash
+./make-vm.sh dist/hopeup-os-<ver>-amd64.hybrid.iso
+```
+
+The ISO boots as a live USB or in a VM. The local AI model is **baked into the
+image** during the build (hook `0300-bake-ai`); if that step had no network,
+`hopeup-firstboot` pulls it once on first boot.
 
 ## Layout
 ```
@@ -58,11 +80,15 @@ Alternatives (set `HOPEUP_AI_MODEL`): `qwen2.5:3b` (great at commands/code),
 - No shell-history leakage of secrets; no telemetry
 - These protect the tester and client data — not to evade accountability.
 
-## Roadmap
+## Roadmap — complete ✅
 - [x] live-build pipeline (Kali rolling) + curated toolset
 - [x] Terminal theme (zsh + starship + tmux split dashboard) + fastfetch banner
-- [x] Offline `hopeup-ai` grounded in the cheatsheets; model via `hopeup-firstboot`
+- [x] Offline `hopeup-ai` grounded in the cheatsheets
 - [x] Hardening & privacy defaults (firewall, AppArmor, sysctl, MAC randomization)
-- [ ] Pin the Kali snapshot for reproducible builds
-- [ ] Bake the AI model into the ISO (no first-boot pull)
-- [ ] Signed ISO + checksums, VM images (OVA)
+- [x] Pin the Kali snapshot for reproducible builds (`KALI_SNAPSHOT`)
+- [x] Bake the AI model into the ISO (`0300-bake-ai`), first-boot fallback
+- [x] Signed `SHA256SUMS` + VM images (qcow2/OVA via `make-vm.sh`)
+- [x] Reproducible container build (`Dockerfile.build`)
+
+Everything needed to produce the ISO is here. Run one of the build commands above
+on a machine with the disk/network for it (this is a multi-GB image build).

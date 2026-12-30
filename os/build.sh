@@ -1,22 +1,37 @@
 #!/usr/bin/env bash
 # HOPEUP OS image builder — Kali-derived live ISO via live-build.
-# Run on a Debian/Kali host:  sudo ./build.sh
-# Produces: hopeup-os-<date>-amd64.hybrid.iso
+# Run on a Debian/Kali host (or in the provided Docker container, see Dockerfile.build):
+#     sudo ./build.sh
+# Produces: dist/hopeup-os-<ver>-amd64.hybrid.iso  (+ SHA256SUMS, optional .asc signature)
+#
+# Reproducible builds: set KALI_SNAPSHOT=YYYYMMDD to pin the Kali archive to a
+# snapshot (via snapshot.kali.org). Unset = rolling (latest).
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
-DATE="$(date +%Y%m%d)"
+VER="${HOPEUP_VERSION:-$(date +%Y.%m.%d)}"
+ARCH="${ARCH:-amd64}"
 WORK="${HERE}/.build"
-ARCH="amd64"
+DIST="${HERE}/dist"
+KALI_SNAPSHOT="${KALI_SNAPSHOT:-}"          # e.g. 20261215 for a reproducible build
+GPG_KEY="${HOPEUP_GPG_KEY:-}"               # key id/email to sign SHA256SUMS (optional)
+export HOPEUP_AI_MODEL="${HOPEUP_AI_MODEL:-llama3.2:3b}"
 
-command -v lb >/dev/null || { echo "Install live-build first:  sudo apt install -y live-build"; exit 1; }
+command -v lb >/dev/null || { echo "Install live-build:  sudo apt install -y live-build"; exit 1; }
 [ "$(id -u)" -eq 0 ] || { echo "Run as root (sudo)."; exit 1; }
 
-echo "==> Preparing live-build workspace"
-rm -rf "$WORK"; mkdir -p "$WORK"; cd "$WORK"
+# Pin to a Kali snapshot for a reproducible build, or use the rolling mirror.
+if [ -n "$KALI_SNAPSHOT" ]; then
+  MIRROR="http://snapshot.kali.org/kali/${KALI_SNAPSHOT}"
+  echo "==> Reproducible build pinned to Kali snapshot ${KALI_SNAPSHOT}"
+else
+  MIRROR="http://http.kali.org/kali"
+  echo "==> Rolling build (set KALI_SNAPSHOT=YYYYMMDD to pin)"
+fi
 
-# Kali-based live-build config (rolling). Mirrors are Kali's; the Kali archive key
-# is installed by the kali-archive-keyring package on a Kali host.
+echo "==> Preparing live-build workspace"
+rm -rf "$WORK"; mkdir -p "$WORK" "$DIST"; cd "$WORK"
+
 lb config \
   --distribution kali-rolling \
   --architecture "$ARCH" \
@@ -24,44 +39,52 @@ lb config \
   --apt-indices false \
   --apt-recommends true \
   --debootstrap-options "--variant=minbase" \
-  --mirror-bootstrap   "http://http.kali.org/kali" \
-  --mirror-binary      "http://http.kali.org/kali" \
+  --mirror-bootstrap   "$MIRROR" \
+  --mirror-binary      "$MIRROR" \
   --iso-application "HOPEUP OS" \
   --iso-publisher "HOPEUP" \
-  --iso-volume "HOPEUP-OS-${DATE}"
+  --iso-volume "HOPEUP-OS-${VER}"
 
-echo "==> Overlaying HOPEUP config (packages, terminal, AI, branding)"
+echo "==> Overlaying HOPEUP config (packages, terminal, AI, branding, hooks)"
 mkdir -p config/package-lists config/includes.chroot config/hooks/live
 cp -r "${HERE}/config/package-lists/." config/package-lists/
 cp -r "${HERE}/config/includes.chroot/." config/includes.chroot/
 
-# terminal theme -> every new user's home
-install -D -m644 "${HERE}/terminal/zshrc"        config/includes.chroot/etc/skel/.zshrc
-install -D -m644 "${HERE}/terminal/tmux.conf"    config/includes.chroot/etc/skel/.tmux.conf
+install -D -m644 "${HERE}/terminal/zshrc"         config/includes.chroot/etc/skel/.zshrc
+install -D -m644 "${HERE}/terminal/tmux.conf"     config/includes.chroot/etc/skel/.tmux.conf
 install -D -m644 "${HERE}/terminal/starship.toml" config/includes.chroot/etc/skel/.config/starship.toml
-
-# local AI assistant + hopeup CLI -> on PATH
-install -D -m755 "${HERE}/ai/hopeup-ai"          config/includes.chroot/usr/local/bin/hopeup-ai
+install -D -m755 "${HERE}/ai/hopeup-ai"           config/includes.chroot/usr/local/bin/hopeup-ai
 install -D -m755 "${HERE}/../bin/hopeup"          config/includes.chroot/usr/local/bin/hopeup
-cp -r "${HERE}/../education"                      config/includes.chroot/opt/hopeup 2>/dev/null || true
+cp -r "${HERE}/../education"                       config/includes.chroot/opt/hopeup 2>/dev/null || true
+install -D -m644 "${HERE}/branding/motd"          config/includes.chroot/etc/motd
 
-# branding
-install -D -m644 "${HERE}/branding/motd"         config/includes.chroot/etc/motd
+# pass the chosen AI model into the build-time bake hook
+mkdir -p config/includes.chroot/etc/hopeup
+echo "HOPEUP_AI_MODEL=${HOPEUP_AI_MODEL}" > config/includes.chroot/etc/hopeup/ai.env
 
-# chroot hooks (provisioning + hardening)
 for hook in "${HERE}"/config/hooks/live/*.hook.chroot; do
   [ -e "$hook" ] && install -D -m755 "$hook" "config/hooks/live/$(basename "$hook")"
 done
 
-echo "==> Building image (this takes a while and needs lots of disk + network)"
-lb build 2>&1 | tee "${HERE}/build-${DATE}.log"
+echo "==> Building image (needs lots of disk + network; 20–60+ min)"
+lb build 2>&1 | tee "${DIST}/build-${VER}.log"
 
 ISO=$(ls -1 live-image-*.hybrid.iso 2>/dev/null | head -1 || true)
-if [ -n "${ISO}" ]; then
-  OUT="${HERE}/hopeup-os-${DATE}-${ARCH}.hybrid.iso"
-  mv "${ISO}" "${OUT}"
-  ( cd "${HERE}" && sha256sum "$(basename "${OUT}")" > "$(basename "${OUT}").sha256" )
-  echo "==> Done: ${OUT}"
+[ -n "${ISO}" ] || { echo "No ISO produced — see dist/build-${VER}.log"; exit 1; }
+
+OUT="hopeup-os-${VER}-${ARCH}.hybrid.iso"
+mv "${ISO}" "${DIST}/${OUT}"
+cd "${DIST}"
+sha256sum "${OUT}" > SHA256SUMS
+echo "==> Checksums: $(cat SHA256SUMS)"
+
+# Optional detached signature of the checksum file
+if [ -n "$GPG_KEY" ] && command -v gpg >/dev/null; then
+  gpg --default-key "$GPG_KEY" --armor --detach-sign --output SHA256SUMS.asc SHA256SUMS
+  echo "==> Signed: dist/SHA256SUMS.asc  (verify: gpg --verify SHA256SUMS.asc SHA256SUMS)"
 else
-  echo "Build did not produce an ISO — see build-${DATE}.log"; exit 1
+  echo "==> (set HOPEUP_GPG_KEY to sign SHA256SUMS)"
 fi
+
+echo "==> Done.  ISO: dist/${OUT}"
+echo "    Make a VM image:  ./make-vm.sh dist/${OUT}"

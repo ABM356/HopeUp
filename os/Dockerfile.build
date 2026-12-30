@@ -1,0 +1,11 @@
+# Reproducible HOPEUP OS build environment.
+#   docker build -f Dockerfile.build -t hopeup-os-builder .
+#   docker run --privileged -v "$PWD/dist:/hopeup/os/dist" hopeup-os-builder
+FROM kalilinux/kali-rolling
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      live-build git ca-certificates xorriso debootstrap \
+      kali-archive-keyring qemu-utils gpg && rm -rf /var/lib/apt/lists/*
+WORKDIR /hopeup
+COPY . /hopeup
+WORKDIR /hopeup/os
+ENTRYPOINT ["bash","./build.sh"]
