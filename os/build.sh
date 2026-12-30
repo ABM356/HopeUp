@@ -38,12 +38,33 @@ lb config \
   --archive-areas "main contrib non-free non-free-firmware" \
   --apt-indices false \
   --apt-recommends true \
+  --security false \
+  --updates false \
+  --backports false \
+  --keyring-packages "kali-archive-keyring" \
   --debootstrap-options "--variant=minbase" \
   --mirror-bootstrap   "$MIRROR" \
   --mirror-binary      "$MIRROR" \
   --iso-application "HOPEUP OS" \
   --iso-publisher "HOPEUP" \
   --iso-volume "HOPEUP-OS-${VER}"
+
+# Inject the Kali archive signing key into the chroot BEFORE apt update runs,
+# so signature verification works even though only debian-archive-keyring is
+# present after bootstrap. live-build installs config/archives/*.key early.
+echo "==> Providing the Kali archive key to the build"
+mkdir -p config/archives
+KALI_KR="/usr/share/keyrings/kali-archive-keyring.gpg"
+if [ -f "$KALI_KR" ] && command -v gpg >/dev/null; then
+  gpg --no-default-keyring --keyring "$KALI_KR" --armor --export > config/archives/kali.key.chroot 2>/dev/null || true
+  printf 'deb %s kali-rolling main contrib non-free non-free-firmware\n' "$MIRROR" > config/archives/kali.list.chroot
+  cp config/archives/kali.key.chroot config/archives/kali.key.binary 2>/dev/null || true
+  cp config/archives/kali.list.chroot config/archives/kali.list.binary 2>/dev/null || true
+  echo "    Kali key exported to config/archives/"
+else
+  echo "    WARN: $KALI_KR not found — installing kali-archive-keyring:"
+  echo "          sudo apt install -y kali-archive-keyring   then re-run."
+fi
 
 echo "==> Overlaying HOPEUP config (packages, terminal, AI, branding, hooks)"
 mkdir -p config/package-lists config/includes.chroot config/hooks/live
