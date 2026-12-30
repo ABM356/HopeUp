@@ -1,0 +1,48 @@
+#!/bin/sh
+# Create the HOPEUP brand user at BUILD TIME so it exists before first boot.
+# This removes the boot-time race that left LightDM with no 'hopeup' account
+# (which broke autologin and manual login). user/pass = hopeup/hopeup.
+set -e
+
+U=hopeup
+ZSH="$(command -v zsh || echo /bin/bash)"
+
+# Create the user if the image doesn't already have it.
+if ! id "$U" >/dev/null 2>&1; then
+    useradd -m -s "$ZSH" -c "HOPEUP" "$U"
+fi
+
+# Brand credentials (and a root fallback), account unlocked.
+echo "${U}:hopeup" | chpasswd
+echo "root:hopeup" | chpasswd
+passwd -u "$U"   >/dev/null 2>&1 || true
+chsh -s "$ZSH" "$U" >/dev/null 2>&1 || true
+
+# Security-workstation groups (only those that exist in the image).
+for g in sudo adm dialout cdrom floppy audio video plugdev netdev \
+         bluetooth wireshark kaboxer docker vboxsf autologin nopasswdlogin; do
+    getent group "$g" >/dev/null 2>&1 && usermod -aG "$g" "$U" 2>/dev/null || true
+done
+
+# Passwordless sudo (demo-OS convenience).
+echo "${U} ALL=(ALL) NOPASSWD:ALL" > /etc/sudoers.d/hopeup
+chmod 440 /etc/sudoers.d/hopeup
+
+# Make sure the branded skel (zsh, wallpaper autostart, fastfetch, qterminal)
+# is present in the home directory even if it was created before skel staging.
+if [ -d /etc/skel ]; then
+    cp -a /etc/skel/. "/home/${U}/" 2>/dev/null || true
+    chown -R "${U}:${U}" "/home/${U}" 2>/dev/null || true
+fi
+
+# Belt-and-suspenders: a global autologin snippet LightDM reads first-wins per
+# key, so this plus /etc/lightdm/lightdm.conf.d/60-hopeup both point at hopeup.
+mkdir -p /etc/lightdm/lightdm.conf.d
+cat > /etc/lightdm/lightdm.conf.d/61-hopeup-autologin.conf <<EOF
+[Seat:*]
+autologin-user=${U}
+autologin-user-timeout=0
+autologin-session=xfce
+EOF
+
+echo "HOPEUP user ready at build time: ${U}/hopeup (autologin + sudo)."
