@@ -61,3 +61,44 @@ main{flex:1;padding:30px 20px 60px}
 input,textarea,select{font-family:inherit;font-size:15px}
 .card input:not([type=submit]),.card textarea,.card select{background:var(--card2);color:var(--ink);border:1px solid var(--line);border-radius:9px;padding:11px 13px}
 .card input:focus,.card textarea:focus,.card select:focus{outline:none;border-color:var(--p)}
+
+/* --- two products on home --- */
+.products{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:26px 0 34px}
+.product{display:block;padding:26px;border-radius:18px;border:1px solid var(--line);background:var(--card);text-decoration:none;color:var(--ink);transition:.15s;position:relative;overflow:hidden}
+.product:hover{transform:translateY(-3px);border-color:var(--p)}
+.product__ic{font-size:40px;margin-bottom:8px}
+.product h3{margin:0 0 6px;font-size:22px}
+.product__go{display:inline-block;margin-top:14px;color:var(--p);font-weight:700}
+.product--hunter{background:linear-gradient(160deg,#160b10,#0b1b30)}
+.product--academy{background:linear-gradient(160deg,#0a1f1a,#0b1b30)}
+@media(max-width:720px){.products{grid-template-columns:1fr}}
+
+/* --- lesson view --- */
+.lesson__grid{display:grid;grid-template-columns:1fr 320px;gap:20px;align-items:start}
+.lesson__side{display:flex;flex-direction:column;gap:14px;position:sticky;top:84px}
+.lesson__body{padding:28px}
+@media(max-width:860px){.lesson__grid{grid-template-columns:1fr}.lesson__side{position:static}}
+
+/* --- markdown --- */
+.md{line-height:1.6;color:var(--ink)}
+.md h1{font-size:26px;margin:.2em 0 .5em}.md h2{font-size:20px;margin:1em 0 .4em}
+.md h3{font-size:16px;margin:1em 0 .3em;color:var(--p)}.md h4{font-size:14px;margin:.8em 0 .2em}
+.md p{margin:.5em 0}.md ul,.md ol{margin:.5em 0;padding-left:1.4em}.md li{margin:.2em 0}
+.md code{background:#06101f;border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-family:'JetBrains Mono',monospace;font-size:.9em;color:var(--p)}
+.md pre{background:#06101f;border:1px solid var(--line);border-radius:10px;padding:14px;overflow:auto;margin:.7em 0}
+.md pre code{background:none;border:none;padding:0;color:#cfe}
+.md a{color:var(--p)}
+
+/* --- community --- */
+.comm__grid{display:grid;grid-template-columns:1.4fr 1fr;gap:22px;margin-top:10px}
+@media(max-width:820px){.comm__grid{grid-template-columns:1fr}}
+.reslink{display:flex;flex-direction:column;padding:10px 12px;border-radius:9px;text-decoration:none;color:var(--ink);border:1px solid transparent}
+.reslink:hover{border-color:var(--line);background:#06101f}
+.reslink span{font-size:12px}
+#postForm input{flex:1;padding:11px;border-radius:9px;border:1px solid var(--line);background:var(--card2);color:var(--ink)}
+
+/* --- bug hunter identity --- */
+.hunter-hero{display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap;background:linear-gradient(160deg,#160b10,#0b1b30);border-color:#3a1f2a;margin-bottom:16px}
+.hunter-two{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:22px}
+.hunter-two h4{margin:0 0 6px}
+@media(max-width:720px){.hunter-two{grid-template-columns:1fr}}

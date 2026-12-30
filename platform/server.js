@@ -31,6 +31,7 @@ const COOKIE = `HttpOnly; Path=/; SameSite=Lax; Max-Age=604800${SECURE ? '; Secu
 // Payments (Stripe) — set these in the environment to enable real checkout.
 const STRIPE_KEY = process.env.STRIPE_SECRET_KEY || '';
 const PRICE_PRO = process.env.STRIPE_PRICE_PRO || '';         // a Stripe Price ID
+const STRIPE_WEBHOOK_SECRET = process.env.STRIPE_WEBHOOK_SECRET || '';
 const PLATFORM_FEE_BPS = parseInt(process.env.HOPEUP_FEE_BPS || '1000', 10); // 10% marketplace fee
 const DISCORD_URL = process.env.DISCORD_URL || 'https://discord.gg/your-invite';
 
@@ -78,6 +79,10 @@ function catalog() {
   return tracks.filter(t => t.modules.length);
 }
 let CATALOG = catalog();
+function loadJSON(name, fallback) { for (const f of [path.join(ROOT, name), path.join(EDU, '..', 'platform', name)]) { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch {} } return fallback; }
+const CONTENT = loadJSON('content.json', {});
+const RESOURCES = loadJSON('resources.json', { cheatsheets: {}, links: [] });
+const SCHEDULE = loadJSON('schedule.json', []);
 
 // ---------- XP / level ----------
 const XP_PER_MODULE = 100;
@@ -118,6 +123,7 @@ function maybeCert(email, trackId) {
 
 // ---------- http helpers ----------
 function json(res, code, obj, extra = {}) { res.writeHead(code, { 'Content-Type': 'application/json', ...extra }); res.end(JSON.stringify(obj)); }
+function rawBody(req) { return new Promise(r => { let b = ''; req.on('data', c => { b += c; if (b.length > 1e6) req.destroy(); }); req.on('end', () => r(b)); }); }
 function body(req) { return new Promise(r => { let b = ''; req.on('data', c => { b += c; if (b.length > 1e5) req.destroy(); }); req.on('end', () => { try { r(JSON.parse(b || '{}')); } catch { r({}); } }); }); }
 const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json' };
 
@@ -149,7 +155,7 @@ const SEC_HEADERS = {
   'X-Frame-Options': 'SAMEORIGIN',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
   'Permissions-Policy': 'geolocation=(), microphone=(), camera=()',
-  'Content-Security-Policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; frame-ancestors 'self'",
+  'Content-Security-Policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; script-src 'self'; connect-src 'self'; frame-ancestors 'self'",
 };
 // simple in-memory rate limiter (per IP+bucket)
 const RL = new Map();
@@ -196,6 +202,9 @@ const server = http.createServer(async (req, res) => {
   }
   if (p === '/healthz') return json(res, 200, { ok: true, service: 'hopeup-platform', users: Object.keys(DB.users).length });
   if (p === '/api/catalog') return json(res, 200, { tracks: CATALOG });
+  if (p === '/api/module') { const mid = url.searchParams.get('id') || ''; return json(res, 200, CONTENT[mid] || { readme: '', lab: '' }); }
+  if (p === '/api/resources') return json(res, 200, RESOURCES);
+  if (p === '/api/schedule') return json(res, 200, { sessions: SCHEDULE, discord: DISCORD_URL && !DISCORD_URL.includes('your-invite') ? DISCORD_URL : '' });
   if (p === '/api/curriculum') return json(res, 200, curriculum());
 
   if (p === '/api/complete' && req.method === 'POST') {
@@ -228,8 +237,18 @@ const server = http.createServer(async (req, res) => {
     return json(res, 200, { url: s.url });
   }
   if (p === '/api/stripe-webhook' && req.method === 'POST') {
-    // NOTE: verify the Stripe-Signature header in production (STRIPE_WEBHOOK_SECRET).
-    const evt = await body(req);
+    const raw = await rawBody(req);
+    // verify Stripe signature when a webhook secret is configured
+    if (STRIPE_WEBHOOK_SECRET) {
+      const sig = req.headers['stripe-signature'] || '';
+      const parts = Object.fromEntries(sig.split(',').map(kv => kv.split('=')));
+      const expected = crypto.createHmac('sha256', STRIPE_WEBHOOK_SECRET).update(`${parts.t}.${raw}`).digest('hex');
+      const ok = parts.v1 && parts.v1.length === expected.length &&
+        crypto.timingSafeEqual(Buffer.from(parts.v1), Buffer.from(expected)) &&
+        Math.abs(Date.now() / 1000 - Number(parts.t)) < 300;   // 5-min tolerance
+      if (!ok) return json(res, 400, { error: 'invalid signature' });
+    }
+    let evt = {}; try { evt = JSON.parse(raw); } catch {}
     if (evt.type === 'checkout.session.completed') {
       const em = evt.data?.object?.metadata?.email;
       if (em && DB.users[em]) { DB.users[em].plan = 'pro'; saveDB(DB); }

@@ -13,7 +13,7 @@ document.addEventListener('click', e => {
 
 async function refreshMe() { try { me = await api('/api/me'); if (me.error) me = null; } catch { me = null; } window.ME = me; renderNav(); }
 function renderNav() {
-  if (me) navRight.innerHTML = `<button class="btn btn--ghost" data-nav="dash">Dashboard</button><button class="btn btn--ghost" data-nav="hunter">Bug Hunter</button><button class="btn btn--ghost" data-nav="leaderboard">Leaderboard</button><button class="btn btn--ghost" data-nav="community">Community</button><button class="btn btn--ghost" id="logout">Log out</button>`;
+  if (me) navRight.innerHTML = `<button class="btn btn--ghost" data-nav="dash">Academy</button><button class="btn btn--ghost" data-nav="resources">Resources</button><button class="btn btn--ghost" data-nav="hunter">Bug Hunter</button><button class="btn btn--ghost" data-nav="leaderboard">Leaderboard</button><button class="btn btn--ghost" data-nav="community">Community</button><button class="btn btn--ghost" id="logout">Log out</button>`;
   else navRight.innerHTML = `<button class="btn btn--ghost" data-nav="login">Log in</button><button class="btn btn--solid" data-nav="register">Sign up</button>`;
   const lo = document.getElementById('logout'); if (lo) lo.onclick = async () => { await fetch('/api/logout'); me = null; renderNav(); nav('home'); };
 }
@@ -26,6 +26,8 @@ async function route(where, arg) {
   if (where === 'login' || where === 'register') return renderAuth(where);
   if (where === 'dash') { if (!me) return nav('login'); return renderDash(); }
   if (where === 'track') { if (!me) return nav('login'); return renderTrack(arg); }
+  if (where === 'lesson') { if (!me) return nav('login'); return renderLesson(arg); }
+  if (where === 'resources') { if (!me) return nav('login'); return renderResources(); }
   if (where === 'hunter') { if (!me) return nav('login'); return renderHunter(); }
   if (where === 'community') { if (!me) return nav('login'); return renderCommunity(); }
   if (where === 'leaderboard') { return renderLeaderboard(); }
@@ -96,16 +98,61 @@ function renderTrack(id) {
     document.getElementById('trackpct').textContent = `${done}/${t.modules.length} complete`;
     document.getElementById('modules').innerHTML = t.modules.map((m, i) => {
       const ok = me.progress.includes(m.id);
-      return `<div class="mod ${ok ? 'ok' : ''}"><div class="mod__n">${ok ? '✓' : i + 1}</div>
-        <div class="mod__b"><b>${m.title}</b><div class="muted">${m.id}</div></div>
-        <button class="btn ${ok ? 'btn--ghost' : 'btn--solid'}" data-mod="${m.id}" ${ok ? 'disabled' : ''}>${ok ? 'Completed' : 'Mark complete'}</button></div>`;
+      const lvl = m.level ? `<span class="badge">${m.level}</span>` : '';
+      return `<div class="mod ${ok ? 'ok' : ''}" data-open="${m.id}" style="cursor:pointer"><div class="mod__n">${ok ? '✓' : i + 1}</div>
+        <div class="mod__b"><b>${esc(m.title)}</b> ${lvl}<div class="muted">Lesson ${i + 1} · open to read & do the lab</div></div>
+        <span class="btn btn--ghost">${ok ? '✓ Done · review' : 'Open lesson →'}</span></div>`;
     }).join('');
-    document.querySelectorAll('[data-mod]').forEach(b => b.onclick = async () => {
-      const r = await api('/api/complete', { method: 'POST', body: JSON.stringify({ moduleId: b.dataset.mod }) });
-      if (r.ok) { await refreshMe(); if (r.cert) toast(`🎉 Certificate earned: ${t.title}! Code ${r.cert.code}`); draw(); }
-    });
+    document.querySelectorAll('[data-open]').forEach(el => el.onclick = () => nav('lesson', el.dataset.open));
   };
   draw();
+}
+
+// minimal, safe markdown renderer
+function md(src) {
+  let s = esc(src || '');
+  const blocks = [];
+  s = s.replace(/```[\w-]*\n([\s\S]*?)```/g, (_, c) => { blocks.push(c.replace(/\n$/, '')); return `\u0000${blocks.length - 1}\u0000`; });
+  s = s.replace(/^###### (.*)$/gm, '<h6>$1</h6>').replace(/^##### (.*)$/gm, '<h5>$1</h5>')
+       .replace(/^#### (.*)$/gm, '<h4>$1</h4>').replace(/^### (.*)$/gm, '<h3>$1</h3>')
+       .replace(/^## (.*)$/gm, '<h2>$1</h2>').replace(/^# (.*)$/gm, '<h1>$1</h1>');
+  s = s.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/`([^`]+)`/g, '<code>$1</code>');
+  s = s.replace(/\[([^\]]+)\]\((https?:[^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+  s = s.replace(/^(?:[-*] .*(?:\n|$))+/gm, m => '<ul>' + m.trim().split('\n').map(l => `<li>${l.replace(/^[-*] /, '')}</li>`).join('') + '</ul>');
+  s = s.replace(/^(?:\d+\. .*(?:\n|$))+/gm, m => '<ol>' + m.trim().split('\n').map(l => `<li>${l.replace(/^\d+\. /, '')}</li>`).join('') + '</ol>');
+  s = s.split(/\n{2,}/).map(p => /^\s*<(h\d|ul|ol|pre)/.test(p) ? p : `<p>${p.replace(/\n/g, '<br>')}</p>`).join('\n');
+  s = s.replace(/\u0000(\d+)\u0000/g, (_, i) => `<pre><code>${blocks[+i]}</code></pre>`);
+  return s;
+}
+
+async function renderLesson(mid) {
+  const trackId = mid.split('/')[0];
+  const t = CAT.find(x => x.id === trackId);
+  const m = t && t.modules.find(x => x.id === mid);
+  view.appendChild(tpl('lesson'));
+  document.getElementById('lessonBack').onclick = () => nav('track', trackId);
+  const data = await api('/api/module?id=' + encodeURIComponent(mid));
+  document.getElementById('lessonContent').innerHTML = data.readme ? md(data.readme) : '<p class="muted">Lesson notes coming soon.</p>';
+  document.getElementById('lessonLab').innerHTML = data.lab ? md(data.lab) : '<p class="muted">No lab for this lesson.</p>';
+  const btn = document.getElementById('lessonDone');
+  const done = me.progress.includes(mid);
+  if (done) { btn.textContent = '✓ Completed'; btn.disabled = true; btn.className = 'btn btn--ghost'; }
+  btn.onclick = async () => {
+    const r = await api('/api/complete', { method: 'POST', body: JSON.stringify({ moduleId: mid }) });
+    if (r.ok) { await refreshMe(); if (r.cert) toast(`🎉 Certificate earned: ${t.title}! Code ${r.cert.code}`); btn.textContent = '✓ Completed'; btn.disabled = true; }
+  };
+}
+
+async function renderResources() {
+  view.appendChild(tpl('resources'));
+  const R = await api('/api/resources');
+  const names = Object.keys(R.cheatsheets || {});
+  document.getElementById('cheats').innerHTML = names.map(n =>
+    `<a class="track" data-cheat="${n}"><div class="track__n" style="font-size:24px">📄</div><h3>${esc(n)}</h3><p class="muted">Copy-paste commands</p></a>`).join('') || '<p class="muted">No cheatsheets.</p>';
+  const cv = document.getElementById('cheatView');
+  document.querySelectorAll('[data-cheat]').forEach(el => el.onclick = () => { cv.hidden = false; cv.innerHTML = md(R.cheatsheets[el.dataset.cheat]); cv.scrollIntoView({ behavior: 'smooth' }); });
+  document.getElementById('links').innerHTML = (R.links || []).map(l =>
+    `<a class="certcard" href="${esc(l.u)}" target="_blank" rel="noopener"><div><b>${esc(l.t)}</b><div class="muted">${esc(l.d)}</div></div><span class="btn btn--ghost">Open ↗</span></a>`).join('');
 }
 
 function toast(msg) {
@@ -176,13 +223,23 @@ async function renderHunter() {
 
 async function renderCommunity() {
   view.appendChild(tpl('community'));
-  const { posts, discord } = await api('/api/posts');
-  document.getElementById('discord').href = discord;
+  const [{ posts }, sched, R] = await Promise.all([api('/api/posts'), api('/api/schedule'), api('/api/resources')]);
+  // schedule
+  document.getElementById('schedule').innerHTML = (sched.sessions || []).map(s =>
+    `<div class="certcard"><div><b>${esc(s.title)}</b><div class="muted">${esc(s.day)} · ${esc(s.time)} · ${esc(s.host)}</div></div><span class="badge">${esc(s.track)}</span></div>`).join('');
+  // discord (only if a real invite is configured)
+  const dw = document.getElementById('discordWrap');
+  dw.innerHTML = sched.discord ? `<a class="btn btn--solid" href="${esc(sched.discord)}" target="_blank" rel="noopener">Join Discord</a>` : '';
+  // quick resources
+  document.getElementById('commRes').innerHTML = (R.links || []).slice(0, 6).map(l =>
+    `<a href="${esc(l.u)}" target="_blank" rel="noopener" class="reslink"><b>${esc(l.t)}</b><span class="muted">${esc(l.d)}</span></a>`).join('')
+    + `<a class="reslink" data-nav="resources"><b>All resources & cheatsheets →</b></a>`;
+  // chat board
   const board = document.getElementById('board');
   const draw = ps => board.innerHTML = ps.length ? ps.map(p => `<div class="mod"><div class="mod__b"><b>${esc(p.author)}</b> <span class="muted">· ${new Date(p.at).toLocaleString()}</span><div>${esc(p.text)}</div></div></div>`).join('') : '<p class="muted">Be the first to post.</p>';
   draw(posts);
-  document.getElementById('postForm').onsubmit = async e => { e.preventDefault(); const t = e.target.text.value.trim(); if(!t) return;
-    await api('/api/posts', { method:'POST', body: JSON.stringify({ text: t }) }); e.target.reset();
+  document.getElementById('postForm').onsubmit = async e => { e.preventDefault(); const t = e.target.text.value.trim(); if (!t) return;
+    await api('/api/posts', { method: 'POST', body: JSON.stringify({ text: t }) }); e.target.reset();
     draw((await api('/api/posts')).posts); };
 }
 

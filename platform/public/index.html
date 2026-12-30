@@ -20,12 +20,24 @@
 <template id="tpl-home">
   <section class="hero">
     <span class="pill">Learn · Practice · Earn</span>
-    <h1>Become a security professional<br><span class="grad">by doing the work.</span></h1>
-    <p class="lede">Hands-on tracks with real labs, auto-graded progress, XP and levels, and verifiable certificates employers can check. Free to start.</p>
+    <h1>The security platform:<br><span class="grad">learn the craft, then get paid.</span></h1>
+    <p class="lede">Two products, one account. <b>HOPEUP Academy</b> teaches you hands-on. <b>HOPEUP Bug Hunter</b> connects you to companies that pay for the bugs you find.</p>
     <div class="row"><button class="btn btn--solid btn--lg" data-nav="register">Create free account</button>
     <button class="btn btn--ghost btn--lg" data-nav="login">Log in</button></div>
   </section>
-  <h2 style="text-align:center;margin:10px 0 4px">Choose your path</h2><p class="muted" style="text-align:center;margin-bottom:20px">Role-based, beginner to advanced</p><section class="tracks" id="homeTracks"></section>
+  <section class="products">
+    <a class="product product--academy" data-nav="dash">
+      <div class="product__ic">🎓</div><h3>HOPEUP Academy</h3>
+      <p class="muted">Real labs, slides, auto-graded progress, XP, and verifiable certificates. Beginner → advanced, by role.</p>
+      <span class="product__go">Start learning →</span>
+    </a>
+    <a class="product product--hunter" data-nav="hunter">
+      <div class="product__ic">🐛</div><h3>HOPEUP Bug Hunter</h3>
+      <p class="muted">A full bug-bounty platform. Companies post public or private programs; hunters submit, get triaged, and get paid.</p>
+      <span class="product__go">Enter the marketplace →</span>
+    </a>
+  </section>
+  <h2 style="text-align:center;margin:10px 0 4px">Learning paths</h2><p class="muted" style="text-align:center;margin-bottom:20px">Role-based, beginner to advanced</p><section class="tracks" id="homeTracks"></section>
 </template>
 
 <template id="tpl-auth">
@@ -64,10 +76,42 @@
   </section>
 </template>
 
+<template id="tpl-lesson">
+  <section class="lesson">
+    <button class="back" id="lessonBack">← Back to track</button>
+    <div class="lesson__grid">
+      <article class="card lesson__body"><div id="lessonContent" class="md"></div></article>
+      <aside class="lesson__side">
+        <div class="card"><h4>🧪 Lab</h4><div id="lessonLab" class="md"></div></div>
+        <div class="card"><h4>✅ Complete</h4><p class="muted">Finish the lab, then mark it done to earn XP.</p>
+          <button class="btn btn--solid" id="lessonDone" style="width:100%">Mark complete</button></div>
+        <div class="card"><h4>🤖 AI tutor</h4><p class="muted">Stuck? In the HOPEUP terminal run <code>hopeup ai-pane</code> and ask.</p></div>
+      </aside>
+    </div>
+  </section>
+</template>
+
+<template id="tpl-resources">
+  <section>
+    <div class="dash__head card"><div><h2>📚 Resources</h2><p class="muted">Cheatsheets, methodology, and curated reading — copy-paste ready.</p></div></div>
+    <h3>Cheatsheets</h3><div id="cheats" class="tracks"></div>
+    <div id="cheatView" class="card md" hidden style="margin:14px 0"></div>
+    <h3>Essential links</h3><div id="links" class="certs"></div>
+  </section>
+</template>
+
 <template id="tpl-hunter">
   <section>
-    <div class="dash__head card"><div><h2>🐛 HOPEUP Bug Hunter</h2><p class="muted">Companies post programs. Hunters find bugs and get paid. HOPEUP connects you.</p></div>
-      <span style="display:flex;gap:8px"><button class="btn btn--ghost" id="connectPayout">💸 Connect payout</button><button class="btn btn--ghost" id="togglePost">Post a program</button></span></div>
+    <div class="hunter-hero card">
+      <div><span class="pill">HOPEUP Bug Hunter</span>
+        <h2 style="margin:10px 0 6px">The bug-bounty marketplace</h2>
+        <p class="muted" style="max-width:640px">A full platform — like the pros use. Companies run public or private programs; hunters submit, get triaged across real states, climb the leaderboard, and get paid (you keep 90%, HOPEUP takes 10%).</p></div>
+      <span style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn--ghost" id="connectPayout">💸 Connect payout</button><button class="btn btn--solid" id="togglePost">+ Post a program</button></span>
+    </div>
+    <div class="hunter-two">
+      <div class="card"><h4>🏢 For companies</h4><p class="muted">Post a program with scope + rewards. Keep it <b>public</b> (any hunter) or <b>private</b> (invite only). Triage incoming reports and pay out in a click.</p></div>
+      <div class="card"><h4>🧑‍💻 For hunters</h4><p class="muted">Browse programs, submit a report, track its status, build severity-weighted reputation, and get paid to your connected account.</p></div>
+    </div>
     <form id="progForm" class="card" hidden style="margin-bottom:18px;display:grid;gap:10px">
       <b>Post a program (for companies)</b>
       <input name="title" placeholder="Program title (e.g. Acme Web App VDP)" required>
@@ -97,19 +141,27 @@
 
 <template id="tpl-community">
   <section>
-    <div class="dash__head card"><div><h2>💬 Community</h2><p class="muted">Learn together — discuss, share, and join live sessions.</p></div>
-      <a class="btn btn--solid" id="discord" target="_blank">Join Discord</a></div>
-    <div class="tracks" style="margin-bottom:20px">
-      <div class="track"><h3>📅 Weekly lectures</h3><p class="muted">Live sessions on Zoom/Discord. Schedule is posted in the community and calendar.</p></div>
-      <div class="track"><h3>📚 Resources</h3><p class="muted">Cheatsheets, methodology, and reading — in the OS and the knowledge hub.</p></div>
-      <div class="track"><h3>🎙️ Voice & chat</h3><p class="muted">Real-time voice/text channels live in the HOPEUP Discord.</p></div>
+    <div class="dash__head card"><div><h2>💬 Community</h2><p class="muted">Discuss, share, and join live mentor sessions. Everything here works in-platform — no external sign-up needed.</p></div>
+      <span id="discordWrap"></span></div>
+
+    <h3>📅 This week's live sessions</h3>
+    <div id="schedule" class="certs" style="margin-bottom:8px"></div>
+    <p class="muted" style="margin-bottom:22px">Sessions run in the live room (link posted at session time). Times are UTC.</p>
+
+    <div class="comm__grid">
+      <div>
+        <h3>💬 Community chat</h3>
+        <form id="postForm" class="card" style="display:flex;gap:10px;margin-bottom:14px">
+          <input name="text" placeholder="Share something, ask a question…" required>
+          <button class="btn btn--solid">Post</button>
+        </form>
+        <div id="board" style="display:flex;flex-direction:column;gap:10px"></div>
+      </div>
+      <div>
+        <h3>📚 Quick resources</h3>
+        <div id="commRes" class="card"></div>
+      </div>
     </div>
-    <h3>Discussion board</h3>
-    <form id="postForm" class="card" style="display:flex;gap:10px;margin-bottom:14px">
-      <input name="text" placeholder="Share something, ask a question…" required style="flex:1;padding:11px;border-radius:9px;border:1px solid var(--line);background:var(--card2);color:var(--ink)">
-      <button class="btn btn--solid">Post</button>
-    </form>
-    <div id="board" style="display:flex;flex-direction:column;gap:10px"></div>
   </section>
 </template>
 
