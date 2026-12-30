@@ -7,6 +7,15 @@
 ---
 
 
+
+## 🔴 Live
+
+**Academy + Bug Hunter is deployed:** https://ft7td8djfhrp.ample.run
+
+Hardened for public use: HTTPS, security headers (CSP, X-Frame-Options, …), Secure
+cookies, auth rate-limiting, XSS-escaped output, scrypt password hashing, and a strong
+server secret.
+
 ## Run the whole platform (one command)
 
 ```bash
