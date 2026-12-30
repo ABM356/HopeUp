@@ -231,13 +231,63 @@ const server = http.createServer(async (req, res) => {
     const email = userFromReq(req); if (!email) return json(res, 401, { error: 'not logged in' });
     const b = await body(req); const sub = DB.submissions[b.id];
     if (!sub || DB.programs[sub.programId]?.owner !== email) return json(res, 403, { error: 'not your program' });
-    if (['accepted', 'rejected'].includes(b.decision)) {
-      sub.status = b.decision; sub.reward = b.decision === 'accepted' ? (+b.reward || 0) : 0;
-      // Payout note: with Stripe Connect, transfer (reward - platform fee) to the hunter's connected account.
+    const states = ['triaging', 'duplicate', 'accepted', 'rejected', 'resolved'];
+    if (states.includes(b.decision)) {
+      sub.status = b.decision;
+      if (b.decision === 'accepted') sub.reward = +b.reward || 0;
+      if (['rejected', 'duplicate'].includes(b.decision)) sub.reward = 0;
       sub.feeBps = PLATFORM_FEE_BPS;
       saveDB(DB);
     }
     return json(res, 200, { ok: true, submission: sub });
+  }
+  // ---- Stripe Connect: hunter onboarding + payout ----
+  if (p === '/api/connect/onboard' && req.method === 'POST') {
+    const email = userFromReq(req); if (!email) return json(res, 401, { error: 'not logged in' });
+    if (!STRIPE_KEY) return json(res, 503, { error: 'Payouts not configured (set STRIPE_SECRET_KEY).' });
+    const u = DB.users[email];
+    if (!u.connectId) {
+      const acct = await stripe('accounts', { type: 'express', email, 'capabilities': { transfers: { requested: 'true' } } });
+      if (acct.error) return json(res, 502, { error: acct.error.message });
+      u.connectId = acct.id; saveDB(DB);
+    }
+    const link = await stripe('account_links', { account: u.connectId,
+      refresh_url: `${BASE_URL}/?connect=retry`, return_url: `${BASE_URL}/?connect=done`, type: 'account_onboarding' });
+    if (link.error) return json(res, 502, { error: link.error.message });
+    return json(res, 200, { url: link.url });
+  }
+  if (p === '/api/payout' && req.method === 'POST') {
+    const email = userFromReq(req); if (!email) return json(res, 401, { error: 'not logged in' });
+    const b = await body(req); const sub = DB.submissions[b.id];
+    if (!sub || DB.programs[sub.programId]?.owner !== email) return json(res, 403, { error: 'not your program' });
+    if (sub.status !== 'accepted' && sub.status !== 'resolved') return json(res, 400, { error: 'accept the report first' });
+    const hunter = DB.users[sub.hunter];
+    const gross = Math.round((sub.reward || 0) * 100);
+    const fee = Math.round(gross * PLATFORM_FEE_BPS / 10000);
+    const net = gross - fee;
+    if (!STRIPE_KEY) { // record intent so the flow is testable without keys
+      sub.status = 'paid'; sub.payout = { gross, fee, net, note: 'Stripe not configured — recorded only' }; saveDB(DB);
+      return json(res, 200, { ok: true, simulated: true, submission: sub });
+    }
+    if (!hunter.connectId) return json(res, 400, { error: 'hunter has not connected a payout account yet' });
+    const tr = await stripe('transfers', { amount: net, currency: 'usd', destination: hunter.connectId,
+      'metadata': { submission: sub.id, program: sub.programId } });
+    if (tr.error) return json(res, 502, { error: tr.error.message });
+    sub.status = 'paid'; sub.payout = { gross, fee, net, transfer: tr.id }; saveDB(DB);
+    return json(res, 200, { ok: true, submission: sub });
+  }
+  // ---- hunter reputation / leaderboard ----
+  if (p === '/api/leaderboard') {
+    const W = { low: 1, medium: 3, high: 7, critical: 12 };
+    const by = {};
+    for (const s of Object.values(DB.submissions)) {
+      if (!['accepted', 'resolved', 'paid'].includes(s.status)) continue;
+      const u = DB.users[s.hunter]; if (!u) continue;
+      const k = s.hunter; by[k] = by[k] || { name: u.name, accepted: 0, earned: 0, rep: 0 };
+      by[k].accepted++; by[k].earned += s.reward || 0; by[k].rep += (W[s.severity] || 1);
+    }
+    const board = Object.values(by).sort((a, b) => b.rep - a.rep || b.earned - a.earned).slice(0, 50);
+    return json(res, 200, { board });
   }
 
   // ---- community discussion board ----

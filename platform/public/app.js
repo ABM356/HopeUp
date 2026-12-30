@@ -13,7 +13,7 @@ document.addEventListener('click', e => {
 
 async function refreshMe() { try { me = await api('/api/me'); if (me.error) me = null; } catch { me = null; } window.ME = me; renderNav(); }
 function renderNav() {
-  if (me) navRight.innerHTML = `<button class="btn btn--ghost" data-nav="dash">Dashboard</button><button class="btn btn--ghost" data-nav="hunter">Bug Hunter</button><button class="btn btn--ghost" data-nav="community">Community</button><button class="btn btn--ghost" id="logout">Log out</button>`;
+  if (me) navRight.innerHTML = `<button class="btn btn--ghost" data-nav="dash">Dashboard</button><button class="btn btn--ghost" data-nav="hunter">Bug Hunter</button><button class="btn btn--ghost" data-nav="leaderboard">Leaderboard</button><button class="btn btn--ghost" data-nav="community">Community</button><button class="btn btn--ghost" id="logout">Log out</button>`;
   else navRight.innerHTML = `<button class="btn btn--ghost" data-nav="login">Log in</button><button class="btn btn--solid" data-nav="register">Sign up</button>`;
   const lo = document.getElementById('logout'); if (lo) lo.onclick = async () => { await fetch('/api/logout'); me = null; renderNav(); nav('home'); };
 }
@@ -28,6 +28,7 @@ async function route(where, arg) {
   if (where === 'track') { if (!me) return nav('login'); return renderTrack(arg); }
   if (where === 'hunter') { if (!me) return nav('login'); return renderHunter(); }
   if (where === 'community') { if (!me) return nav('login'); return renderCommunity(); }
+  if (where === 'leaderboard') { return renderLeaderboard(); }
 }
 
 function renderHome() {
@@ -122,6 +123,8 @@ async function renderHunter() {
   pf.onsubmit = async e => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.target));
     const r = await api('/api/programs', { method:'POST', body: JSON.stringify(f) });
     if (r.ok) { toast('Program published'); pf.reset(); pf.hidden = true; load(); } else toast(r.error); };
+  const cp=document.getElementById('connectPayout');
+  if (cp) cp.onclick=async()=>{ const r=await api('/api/connect/onboard',{method:'POST',body:'{}'}); if(r.url) location=r.url; else toast(r.error||'Payouts not configured yet'); };
   async function load() {
     const { programs } = await api('/api/programs');
     document.getElementById('programs').innerHTML = programs.length ? programs.map(p => `
@@ -154,11 +157,18 @@ async function renderHunter() {
     const { mine, incoming } = await api('/api/my-submissions');
     document.getElementById('mysubs').innerHTML = mine.length ? mine.map(s =>
       `<div class="mod"><div class="mod__b"><b>${esc(s.title)}</b><div class="muted">${esc(s.programTitle)} · ${s.severity}</div></div><span class="badge">${s.status}${s.reward?` · $${s.reward}`:''}</span></div>`).join('') : '<p class="muted">No submissions yet.</p>';
+    const sev={low:'$50–150',medium:'$150–750',high:'$750–3k',critical:'$3k–25k'};
     document.getElementById('incoming').innerHTML = incoming.length ? incoming.map(s =>
-      `<div class="mod"><div class="mod__b"><b>${esc(s.title)}</b><div class="muted">${esc(s.writeup).slice(0,80)} · from ${esc(s.hunter)}</div></div>
-        ${s.status==='triaging'?`<span style="display:flex;gap:6px"><input type="number" placeholder="$" data-r="${s.id}" style="width:80px;padding:7px;border-radius:7px;border:1px solid var(--line);background:var(--card2);color:var(--ink)"><button class="btn btn--solid" data-acc="${s.id}">Accept</button><button class="btn btn--ghost" data-rej="${s.id}">Reject</button></span>`:`<span class="badge">${s.status}${s.reward?` · $${s.reward}`:''}</span>`}</div>`).join('') : '<p class="muted">No incoming reports.</p>';
-    document.querySelectorAll('[data-acc]').forEach(b=>b.onclick=async()=>{const r=document.querySelector(`[data-r="${b.dataset.acc}"]`).value;await api('/api/triage',{method:'POST',body:JSON.stringify({id:b.dataset.acc,decision:'accepted',reward:r})});toast('Accepted — pay out via Stripe Connect');loadSubs();});
-    document.querySelectorAll('[data-rej]').forEach(b=>b.onclick=async()=>{await api('/api/triage',{method:'POST',body:JSON.stringify({id:b.dataset.rej,decision:'rejected'})});loadSubs();});
+      `<div class="mod"><div class="mod__b"><b>${esc(s.title)}</b> <span class="badge" style="text-transform:uppercase">${s.severity}</span><div class="muted">${esc(s.writeup).slice(0,80)} · from ${esc(s.hunter)} · suggested ${sev[s.severity]||''}</div>${s.payout?`<div class="muted">paid net $${(s.payout.net/100).toFixed(0)} (fee $${(s.payout.fee/100).toFixed(0)})</div>`:''}</div>
+        <span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+          <select data-st="${s.id}" style="padding:7px;border-radius:7px;border:1px solid var(--line);background:var(--card2);color:var(--ink)">${['triaging','duplicate','accepted','rejected','resolved'].map(x=>`<option ${s.status===x?'selected':''}>${x}</option>`).join('')}</select>
+          <input type="number" placeholder="$ reward" value="${s.reward||''}" data-r="${s.id}" style="width:90px;padding:7px;border-radius:7px;border:1px solid var(--line);background:var(--card2);color:var(--ink)">
+          <button class="btn btn--ghost" data-set="${s.id}">Set</button>
+          ${(s.status==='accepted'||s.status==='resolved')?`<button class="btn btn--solid" data-pay="${s.id}">Pay out</button>`:''}
+          ${s.status==='paid'?`<span class="badge" style="background:#13342a;color:var(--p)">PAID</span>`:''}
+        </span></div>`).join('') : '<p class="muted">No incoming reports.</p>';
+    document.querySelectorAll('[data-set]').forEach(b=>b.onclick=async()=>{const decision=document.querySelector(`[data-st="${b.dataset.set}"]`).value;const reward=document.querySelector(`[data-r="${b.dataset.set}"]`).value;const r=await api('/api/triage',{method:'POST',body:JSON.stringify({id:b.dataset.set,decision,reward})});if(r.ok)toast('Updated');loadSubs();});
+    document.querySelectorAll('[data-pay]').forEach(b=>b.onclick=async()=>{const r=await api('/api/payout',{method:'POST',body:JSON.stringify({id:b.dataset.pay})});toast(r.ok?(r.simulated?'Recorded (connect Stripe for real payout)':'Paid out via Stripe'):r.error);loadSubs();});
   }
   load(); loadSubs();
 }
@@ -175,6 +185,13 @@ async function renderCommunity() {
     draw((await api('/api/posts')).posts); };
 }
 
+async function renderLeaderboard() {
+  view.appendChild(tpl('leaderboard'));
+  const { board } = await api('/api/leaderboard');
+  const medal = i => ['🥇','🥈','🥉'][i] || `#${i+1}`;
+  document.getElementById('board').innerHTML = board.length ? board.map((r,i)=>
+    `<div class="mod"><div class="mod__b"><b>${medal(i)} ${esc(r.name)}</b><div class="muted">${r.accepted} accepted · $${r.earned} earned</div></div><span class="badge">${r.rep} rep</span></div>`).join('') : '<p class="muted">No ranked hunters yet — accepted reports build reputation.</p>';
+}
 function esc(s){ return (s||'').replace(/[<>&]/g,m=>({'<':'&lt;','>':'&gt;','&':'&amp;'}[m])); }
 
 (async () => { await refreshMe(); route('home'); })();

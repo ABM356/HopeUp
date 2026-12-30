@@ -67,7 +67,7 @@
 <template id="tpl-hunter">
   <section>
     <div class="dash__head card"><div><h2>🐛 HOPEUP Bug Hunter</h2><p class="muted">Companies post programs. Hunters find bugs and get paid. HOPEUP connects you.</p></div>
-      <button class="btn btn--ghost" id="togglePost">Post a program</button></div>
+      <span style="display:flex;gap:8px"><button class="btn btn--ghost" id="connectPayout">💸 Connect payout</button><button class="btn btn--ghost" id="togglePost">Post a program</button></span></div>
     <form id="progForm" class="card" hidden style="margin-bottom:18px;display:grid;gap:10px">
       <b>Post a program (for companies)</b>
       <input name="title" placeholder="Program title (e.g. Acme Web App VDP)" required>
@@ -85,6 +85,13 @@
     <div id="programs" class="certs"></div>
     <h3>My submissions</h3><div id="mysubs"></div>
     <h3>Incoming reports (my programs)</h3><div id="incoming"></div>
+  </section>
+</template>
+
+<template id="tpl-leaderboard">
+  <section>
+    <div class="dash__head card"><div><h2>🏆 Hunter leaderboard</h2><p class="muted">Ranked by reputation (severity-weighted) and earnings.</p></div></div>
+    <div id="board"></div>
   </section>
 </template>
 
