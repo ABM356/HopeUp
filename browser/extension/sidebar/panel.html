@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>HOPEUP Assistant</title>
+<style>
+  :root{--p:#00E5A0;--deep:#0A1A2F;--deep2:#06101f;--ink:#E6F1FF;--muted:#8aa3bd;--line:rgba(255,255,255,.1);--card:rgba(255,255,255,.04)}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--deep2);color:var(--ink);font:14px/1.5 system-ui,sans-serif;display:flex;flex-direction:column;height:100vh}
+  header{padding:12px 14px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px;background:rgba(0,229,160,.06)}
+  header b{font-weight:700}.chev{color:var(--p)}
+  .tabs{display:flex;border-bottom:1px solid var(--line)}
+  .tabs button{flex:1;padding:9px;background:none;border:none;color:var(--muted);cursor:pointer;font-size:13px;border-bottom:2px solid transparent}
+  .tabs button.on{color:var(--ink);border-bottom-color:var(--p)}
+  .pane{flex:1;overflow:auto;padding:12px;display:none}.pane.on{display:block}
+  .row{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid var(--line);font-size:13px}
+  .row b{color:var(--muted);font-weight:500}.ok{color:var(--p)}.bad{color:#ff5d5d}.warn{color:#ffbd2e}
+  #log{display:flex;flex-direction:column;gap:9px}
+  .msg{padding:8px 11px;border-radius:10px;max-width:92%}
+  .me{background:var(--p);color:#042;align-self:flex-end}.bot{background:var(--card);border:1px solid var(--line);align-self:flex-start}
+  form{display:flex;gap:6px;padding:10px;border-top:1px solid var(--line)}
+  input{flex:1;padding:9px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+  button.send{background:var(--p);color:#042;border:none;border-radius:8px;padding:0 14px;font-weight:600;cursor:pointer}
+  h4{margin:10px 0 6px;color:var(--p);font-size:12px;text-transform:uppercase;letter-spacing:.05em}
+  .hint{color:var(--muted);font-size:12px;margin-top:8px}
+  code{background:rgba(0,229,160,.12);color:var(--p);padding:1px 5px;border-radius:4px;font-size:12px}
+</style>
+</head>
+<body>
+  <header><span class="chev">▲</span><b>HOPEUP</b> <span style="color:var(--muted);font-size:12px">research sidebar</span></header>
+  <div class="tabs">
+    <button class="on" data-pane="ai">AI</button>
+    <button data-pane="page">Page</button>
+    <button data-pane="owasp">OWASP</button>
+  </div>
+
+  <!-- AI chat -->
+  <div class="pane on" id="ai" style="display:flex;flex-direction:column">
+    <div id="log" style="flex:1;overflow:auto">
+      <div class="msg bot">HOPEUP assistant. Ask about the page you're testing, a tool, or a finding. <b>Authorized testing only.</b></div>
+    </div>
+    <form id="chat">
+      <input id="q" placeholder="Ask about this page…" autocomplete="off">
+      <button class="send">↑</button>
+    </form>
+  </div>
+
+  <!-- Page security info -->
+  <div class="pane" id="page">
+    <h4>This page</h4>
+    <div id="pageinfo"><div class="hint">Open a site, then reopen this panel to inspect it.</div></div>
+    <h4>Security headers</h4>
+    <div id="headers"><div class="hint">Loading…</div></div>
+  </div>
+
+  <!-- OWASP checklist -->
+  <div class="pane" id="owasp">
+    <h4>OWASP web test checklist</h4>
+    <div id="owaspList"></div>
+    <p class="hint">Run deeper checks from the terminal: <code>hopeup webaudit &lt;url&gt;</code> — authorized targets only.</p>
+  </div>
+
+<script src="panel.js"></script>
+</body>
+</html>

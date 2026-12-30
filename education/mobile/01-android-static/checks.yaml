@@ -1,0 +1,5 @@
+module: mobile/01-android-static
+checks:
+  - id: decompiled
+    description: APK decompiled to source
+    test: "ls -d $HOME/workspace/**/app_src $HOME/workspace/app_src 2>/dev/null | head -1 | grep -q ."

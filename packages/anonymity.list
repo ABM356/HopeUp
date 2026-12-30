@@ -1,0 +1,7 @@
+# Privacy & anonymity (legal research/privacy use)
+tor
+torsocks
+proxychains4
+openvpn
+wireguard-tools
+macchanger

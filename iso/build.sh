@@ -52,7 +52,7 @@ DESK
 mkdir -p "$INC/usr/local/bin" "$INC/opt/hopeup"
 cp "$REPO"/bin/hopeup* "$INC/usr/local/bin/"
 chmod +x "$INC"/usr/local/bin/hopeup*
-cp -r "$REPO/education" "$REPO/engagements" "$REPO/ai" "$REPO/packages" "$INC/opt/hopeup/"
+cp -r "$REPO/education" "$REPO/engagements" "$REPO/ai" "$REPO/browser" "$REPO/packages" "$INC/opt/hopeup/"
 echo 'export HOPEUP_ROOT=/opt/hopeup' >> "$INC/etc/skel/.zshrc"
 
 # 4. Build.

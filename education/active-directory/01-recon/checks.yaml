@@ -1,0 +1,5 @@
+module: active-directory/01-recon
+checks:
+  - id: bh-data
+    description: BloodHound collection produced
+    test: "ls $HOME/workspace/**/*.json $HOME/workspace/*bloodhound* 2>/dev/null | head -1 | grep -q ."

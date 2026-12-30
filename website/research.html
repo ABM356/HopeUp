@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HOPEUP — Recon workspace</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<style>
+  .rz{display:grid;grid-template-columns:1fr 1fr;gap:18px;padding:28px 0}
+  .box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;min-height:320px}
+  .box h3{font-size:16px;margin-bottom:12px;color:var(--p)}
+  .reconbar{display:flex;gap:10px;margin:18px 0}
+  .reconbar input{flex:1;padding:13px 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:14px 'JetBrains Mono',monospace}
+  .kv{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--line);font-size:13px;font-family:'JetBrains Mono',monospace}
+  .kv b{color:var(--muted);font-weight:500}.ok{color:var(--p)}.bad{color:var(--sig)}.warn{color:#ffbd2e}
+  .ai2{display:flex;flex-direction:column;height:100%}
+  #rlog{flex:1;overflow:auto;display:flex;flex-direction:column;gap:9px;max-height:360px}
+  .msg{padding:9px 12px;border-radius:10px;font-size:14px;max-width:92%}
+  .msg--bot{background:var(--card2);border:1px solid var(--line);align-self:flex-start}
+  .msg--me{background:linear-gradient(135deg,var(--p),var(--p2));color:#042;align-self:flex-end}
+  .scopewarn{background:rgba(255,93,93,.1);border:1px solid rgba(255,93,93,.3);color:#ffb3b3;padding:10px 14px;border-radius:10px;font-size:13px;margin-bottom:8px}
+  @media(max-width:860px){.rz{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header class="nav"><div class="wrap nav__inner">
+  <a class="brand" href="index.html"><span class="brand__chev">▲</span>HOPEUP</a>
+  <nav class="nav__links"><a href="index.html#features">Platform</a><a href="index.html#pricing">Pricing</a><a href="research.html">Recon</a></nav>
+  <div class="nav__cta"><a class="btn btn--ghost" href="index.html">← Home</a></div>
+</div></header>
+
+<section class="wrap">
+  <div style="padding:34px 0 0">
+    <span class="pill">Recon workspace · authorized targets only</span>
+    <h1 style="font-size:34px;margin:14px 0">Browse, analyze, and ask AI — in one pane</h1>
+    <div class="scopewarn">⚠ Only enter targets you own or are explicitly authorized to test. HOPEUP logs are not a substitute for written authorization.</div>
+    <div class="reconbar">
+      <input id="target" placeholder="example.com  (a target you're authorized to test)" autocomplete="off">
+      <button class="btn btn--solid" id="go">Analyze</button>
+    </div>
+  </div>
+
+  <div class="rz">
+    <div class="box">
+      <h3>Surface & security headers</h3>
+      <div id="recon"><p class="sub" style="text-align:left;margin:0">Enter an authorized target above and click Analyze.</p></div>
+    </div>
+    <div class="box ai2">
+      <h3>Ask HOPEUP AI about it</h3>
+      <div id="rlog"><div class="msg msg--bot">I'll analyze what the recon pane finds and suggest OWASP-aligned next steps. Authorized testing only.</div></div>
+      <form id="rform" style="display:flex;gap:8px;margin-top:10px">
+        <input id="rq" placeholder="e.g. what should I test first?" style="flex:1;padding:11px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)">
+        <button class="btn btn--solid">Ask</button>
+      </form>
+    </div>
+  </div>
+</section>
+
+<script>
+const GUARD = "You are the HOPEUP recon assistant for AUTHORIZED security testing. Given recon data about a target the user is authorized to test, suggest OWASP-aligned checks (client-side, server-side, API, database) and explain findings. Refuse unauthorized targets. Be concise.";
+let lastRecon = null;
+
+document.getElementById('go').addEventListener('click', analyze);
+document.getElementById('target').addEventListener('keydown', e => { if(e.key==='Enter') analyze(); });
+
+async function analyze(){
+  const url = document.getElementById('target').value.trim(); if(!url) return;
+  const box = document.getElementById('recon'); box.innerHTML = '<p class="sub" style="text-align:left;margin:0">Analyzing…</p>';
+  try{
+    const r = await fetch('/api/recon',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url})});
+    const d = await r.json(); if(d.error) throw new Error(d.error);
+    lastRecon = d;
+    const sh = {'content-security-policy':'CSP','strict-transport-security':'HSTS','x-frame-options':'X-Frame-Options','x-content-type-options':'X-Content-Type-Options','referrer-policy':'Referrer-Policy','permissions-policy':'Permissions-Policy'};
+    let html = kv('Host',d.host)+kv('Status',d.status, d.status<400?'ok':'warn')+kv('HTTPS', d.https?'yes':'NO', d.https?'ok':'bad')+kv('Server', d.server||'(hidden)')+kv('X-Powered-By', d.poweredBy||'(hidden)');
+    html += '<div style="margin-top:10px"></div>';
+    for(const k in sh){ const has = !(d.missingSecurityHeaders||[]).includes(k); html += kv(sh[k], has?'present':'MISSING', has?'ok':'warn'); }
+    box.innerHTML = html;
+  }catch(e){ box.innerHTML = '<p class="scopewarn">Could not analyze: '+e.message+' — check the URL, or run the backend (ai-proxy.js).</p>'; }
+}
+function kv(k,v,cls){ return `<div class="kv"><b>${k}</b><span class="${cls||''}">${(v??'').toString().slice(0,70)}</span></div>`; }
+
+// recon AI chat (feeds the last recon result in as context)
+const rlog = document.getElementById('rlog');
+function rb(t,who){ const d=document.createElement('div'); d.className='msg msg--'+who; d.textContent=t; rlog.appendChild(d); rlog.scrollTop=rlog.scrollHeight; return d; }
+document.getElementById('rform').addEventListener('submit', async e=>{
+  e.preventDefault();
+  const q = document.getElementById('rq').value.trim(); if(!q) return;
+  rb(q,'me'); document.getElementById('rq').value='';
+  const t = rb('…','bot');
+  const ctx = lastRecon ? `Recon context: ${JSON.stringify(lastRecon).slice(0,900)}\n\n` : '';
+  try{
+    const r = await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({system:GUARD,message:ctx+q})});
+    const d = await r.json(); t.textContent = d.reply || '(no response)';
+  }catch(err){ t.textContent = 'Connect the HOPEUP AI backend to get live analysis (ai-proxy.js → Ollama).'; }
+});
+</script>
+</body>
+</html>

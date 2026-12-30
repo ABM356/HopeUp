@@ -40,6 +40,34 @@ const server = http.createServer(async (req, res) => {
     });
     return;
   }
+  // --- recon endpoint: server-side fetch + header/tech analysis (authorized use) ---
+  if (req.method === 'POST' && req.url === '/api/recon') {
+    let body = '';
+    req.on('data', c => { body += c; if (body.length > 1e4) req.destroy(); });
+    req.on('end', async () => {
+      try {
+        let { url } = JSON.parse(body || '{}');
+        if (!/^https?:\/\//.test(url)) url = 'https://' + url;
+        const u = new URL(url);
+        const r = await fetch(url, { redirect: 'follow' });
+        const h = {}; r.headers.forEach((v, k) => h[k] = v);
+        const wanted = ['content-security-policy','strict-transport-security','x-frame-options',
+          'x-content-type-options','referrer-policy','permissions-policy'];
+        const missing = wanted.filter(k => !(k in h));
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({
+          url, host: u.hostname, status: r.status, https: u.protocol === 'https:',
+          server: h['server'] || null, poweredBy: h['x-powered-by'] || null,
+          headers: h, missingSecurityHeaders: missing
+        }));
+      } catch (e) {
+        res.writeHead(502, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: e.message }));
+      }
+    });
+    return;
+  }
+
   // --- static file server for the website ---
   let p = decodeURIComponent(req.url.split('?')[0]);
   if (p === '/') p = '/index.html';

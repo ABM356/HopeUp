@@ -1,0 +1,7 @@
+# Active Directory / Windows testing (authorized engagements)
+impacket-scripts
+bloodhound
+netexec
+responder
+smbclient
+ldap-utils

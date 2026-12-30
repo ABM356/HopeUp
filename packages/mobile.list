@@ -1,0 +1,6 @@
+# Mobile app security testing (Android/iOS) — authorized apps only
+apktool
+jadx
+adb
+dex2jar
+# MobSF and Frida typically run via Docker/pipx; see education/mobile

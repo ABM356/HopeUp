@@ -24,7 +24,7 @@ RUN apt-get update && apt-get -y upgrade && \
 # Lists are plain text, one package per line, '#' comments allowed.
 COPY packages/ /opt/hopeup/packages/
 RUN apt-get update && \
-    for list in core wireless network web exploitation forensics malware-analysis office purple-team code-review dev-science; do \
+    for list in core wireless network web exploitation forensics malware-analysis office purple-team code-review dev-science anonymity mobile active-directory browser; do \
         echo ">> installing $list"; \
         grep -vE '^\s*(#|$)' /opt/hopeup/packages/$list.list | xargs -r apt-get install -y --no-install-recommends; \
     done && \
@@ -48,6 +48,7 @@ COPY branding/           /opt/hopeup/branding/
 COPY education/          /opt/hopeup/education/
 COPY engagements/        /opt/hopeup/engagements/
 COPY ai/                 /opt/hopeup/ai/
+COPY browser/            /opt/hopeup/browser/
 COPY bin/              /usr/local/bin/
 RUN chmod +x /usr/local/bin/hopeup* && \
     echo 'export HOPEUP_ROOT=/opt/hopeup' >> /home/operator/.zshrc && \

@@ -22,6 +22,8 @@ usage(){
   hopeup view <image>                              show an image in the terminal
   hopeup shot <url> [out.png]                      screenshot a website
   hopeup update                                    update HOPEUP + tools (like Kali)
+  hopeup webaudit <url>                            OWASP-aligned web test (authorized)
+  hopeup anon [status|run <cmd>|vpn <f>]           privacy routing (Tor/VPN)
 USAGE
   hr
 }
@@ -58,6 +60,8 @@ case "${1:-}" in
       [ -n "${2:-}" ] && [[ "$l" != *"$2"* ]] && continue
       printf "${C_P}%s${C_0}\n" "$(basename "$l" .list)"; grep -vE '^\s*(#|$)' "$l" | sed 's/^/  /'
     done ;;
+  webaudit) shift; exec hopeup-webaudit "$@" ;;
+  anon)     shift; exec hopeup-anon "$@" ;;
   hl)       shift; exec hopeup-highlight "$@" ;;
   view)     shift; exec hopeup-view "$@" ;;
   shot)     shift; exec hopeup-shot "$@" ;;

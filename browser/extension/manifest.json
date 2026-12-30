@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "HOPEUP Assistant",
+  "version": "0.1.0",
+  "description": "Security research sidebar: AI assistant + page security insight for authorized testing.",
+  "permissions": ["activeTab", "scripting", "storage"],
+  "host_permissions": ["<all_urls>"],
+  "action": { "default_title": "HOPEUP Assistant" },
+  "background": { "service_worker": "background.js" },
+  "side_panel": { "default_path": "sidebar/panel.html" },
+  "sidebar_action": {
+    "default_title": "HOPEUP Assistant",
+    "default_panel": "sidebar/panel.html",
+    "default_icon": "icon.png"
+  },
+  "icons": { "128": "icon.png" }
+}
