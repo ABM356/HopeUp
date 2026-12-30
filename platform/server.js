@@ -58,8 +58,14 @@ function readTitle(dir) {
 function readLevel(dir) {
   try { const r = fs.readFileSync(path.join(dir, 'README.md'), 'utf8'); const m = r.match(/Level:\s*(beginner|intermediate|advanced)/i); return m ? m[1].toLowerCase() : null; } catch { return null; }
 }
-function curriculum() { try { return JSON.parse(fs.readFileSync(path.join(EDU, 'curriculum.json'), 'utf8')); } catch { return { levels: [], paths: [] }; } }
+function curriculum() {
+  for (const f of [path.join(ROOT, 'curriculum.json'), path.join(EDU, 'curriculum.json')]) {
+    try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch {}
+  }
+  return { levels: [], paths: [] };
+}
 function catalog() {
+  try { return JSON.parse(fs.readFileSync(path.join(ROOT, 'catalog.json'), 'utf8')); } catch {}
   const tracks = [];
   let dirs = []; try { dirs = fs.readdirSync(EDU, { withFileTypes: true }).filter(d => d.isDirectory()); } catch {}
   for (const d of dirs) {

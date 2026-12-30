@@ -1,0 +1,40 @@
+{
+  "levels": ["beginner", "intermediate", "advanced"],
+  "paths": [
+    {
+      "id": "pentester",
+      "title": "Penetration Tester",
+      "icon": "🎯",
+      "blurb": "Ethical hacking & offensive security, end to end.",
+      "tracks": ["foundations", "networking", "programming", "web-security", "network-pentest", "active-directory", "pentest-methodology"]
+    },
+    {
+      "id": "bug-bounty",
+      "title": "Bug Bounty Hunter",
+      "icon": "💰",
+      "blurb": "Find and report real vulnerabilities, get paid.",
+      "tracks": ["foundations", "osint", "web-security", "mobile", "ai-security"]
+    },
+    {
+      "id": "red-team",
+      "title": "Red Team Operator",
+      "icon": "🔴",
+      "blurb": "Full-scope adversary emulation.",
+      "tracks": ["network-pentest", "active-directory", "pentest-methodology", "wireless", "iot-cctv"]
+    },
+    {
+      "id": "blue-team",
+      "title": "Blue Team / SOC Analyst",
+      "icon": "🔵",
+      "blurb": "Detect, respond, and defend. SOC L1→L3.",
+      "tracks": ["foundations", "networking", "soc-analyst", "malware-analysis"]
+    },
+    {
+      "id": "osint",
+      "title": "OSINT Investigator",
+      "icon": "🔎",
+      "blurb": "Open-source intelligence and footprinting.",
+      "tracks": ["foundations", "osint", "networking"]
+    }
+  ]
+}
