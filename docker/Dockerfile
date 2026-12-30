@@ -24,7 +24,7 @@ RUN apt-get update && apt-get -y upgrade && \
 # Lists are plain text, one package per line, '#' comments allowed.
 COPY packages/ /opt/hopeup/packages/
 RUN apt-get update && \
-    for list in core wireless network web exploitation forensics malware-analysis office purple-team; do \
+    for list in core wireless network web exploitation forensics malware-analysis office purple-team code-review; do \
         echo ">> installing $list"; \
         grep -vE '^\s*(#|$)' /opt/hopeup/packages/$list.list | xargs -r apt-get install -y --no-install-recommends; \
     done && \
@@ -50,14 +50,18 @@ COPY engagements/        /opt/hopeup/engagements/
 COPY ai/                 /opt/hopeup/ai/
 COPY bin/hopeup              /usr/local/bin/hopeup
 COPY bin/hopeup-learn-check  /usr/local/bin/hopeup-learn-check
-RUN chmod +x /usr/local/bin/hopeup /usr/local/bin/hopeup-learn-check && \
+COPY bin/hopeup-scan         /usr/local/bin/hopeup-scan
+COPY bin/hopeup-filescan     /usr/local/bin/hopeup-filescan
+RUN chmod +x /usr/local/bin/hopeup /usr/local/bin/hopeup-learn-check /usr/local/bin/hopeup-scan /usr/local/bin/hopeup-filescan && \
     echo 'export HOPEUP_ROOT=/opt/hopeup' >> /home/operator/.zshrc && \
     chown -R operator:operator /home/operator
 
 # --- Python-based tooling via pipx (isolated) -------------------------------
 USER operator
 WORKDIR /home/operator
-RUN pipx ensurepath || true
+RUN pipx ensurepath || true && \
+    pipx install semgrep || true && \
+    pipx install bandit || true
 
 # MOTD on interactive shells
 RUN echo '[ -n "$PS1" ] && cat /etc/motd' >> /home/operator/.zshrc

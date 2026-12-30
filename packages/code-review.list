@@ -1,0 +1,4 @@
+# Code review / SAST / supply-chain scanners
+# (semgrep & trivy via their installers or distro; others via apt where available)
+gitleaks
+yara

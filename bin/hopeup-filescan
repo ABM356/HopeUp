@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# HOPEUP file forensics — static triage of a file for hidden malware, embedded
+# payloads, and steganography. NON-executing analysis. Work in an isolated VM.
+# Usage: hopeup-filescan <file> [-o report.md]
+set -uo pipefail
+F="${1:?file to analyze}"
+[ -f "$F" ] || { echo "no such file: $F"; exit 1; }
+OUT="hopeup-filescan-$(basename "$F")-$(date +%H%M).md"
+[ "${2:-}" = "-o" ] && OUT="${3:?}"
+have(){ command -v "$1" >/dev/null 2>&1; }
+sec(){ printf '\n## %s\n\n```\n' "$1" >>"$OUT"; }
+end(){ printf '```\n' >>"$OUT"; }
+
+{ echo "# HOPEUP file forensics — \`$(basename "$F")\`"; echo; echo "Generated: $(date -u) · isolated-lab analysis only"; } >"$OUT"
+
+sec "Identity & hashes"; { file "$F"; echo; echo "size: $(stat -c%s "$F" 2>/dev/null || wc -c <"$F") bytes";
+  for h in md5 sha1 sha256; do command -v ${h}sum >/dev/null && echo "$h: $(${h}sum "$F" | cut -d' ' -f1)"; done; } >>"$OUT"; end
+
+sec "Metadata (exiftool)"; if have exiftool; then exiftool "$F" 2>&1 | head -60 >>"$OUT"; else echo "exiftool not installed" >>"$OUT"; fi; end
+
+sec "Suspicious strings"; strings -n 6 "$F" 2>/dev/null | grep -Eai 'http[s]?://|\.exe|\.dll|powershell|cmd\.exe|base64|eval\(|/bin/sh|CreateRemoteThread|VirtualAlloc' | head -40 >>"$OUT" || echo "(none matched)" >>"$OUT"; end
+
+sec "Embedded files / carving (binwalk)"; if have binwalk; then binwalk "$F" 2>&1 | head -50 >>"$OUT"; else echo "binwalk not installed" >>"$OUT"; fi; end
+
+sec "Steganography indicators"; {
+  case "$(file -b --mime-type "$F")" in
+    image/png) have zsteg && zsteg "$F" 2>&1 | head -30 || echo "zsteg not installed (gem install zsteg)";;
+    image/jpeg) have steghide && echo "try: steghide info \"$F\"" || echo "steghide not installed"; echo "appended data after EOI often indicates hidden payload — see binwalk above";;
+    video/*) echo "check container for appended archives (binwalk above); extract frames for per-frame stego if needed";;
+    *) echo "no image/video stego check for this type";;
+  esac; } >>"$OUT"; end
+
+sec "YARA"; if have yara && ls /usr/share/yara/*.yar >/dev/null 2>&1; then yara /usr/share/yara/*.yar "$F" 2>/dev/null | head -30 >>"$OUT" || echo "(no matches)" >>"$OUT"; else echo "yara rules not found in /usr/share/yara" >>"$OUT"; fi; end
+
+printf '\n## Verdict (fill in)\n- [ ] benign  - [ ] suspicious  - [ ] malicious\n- Reasoning:\n- Confidence:\n' >>"$OUT"
+echo "Report written: $OUT"

@@ -1,0 +1,5 @@
+module: iot-cctv/01-authorized-audit
+checks:
+  - id: inventory
+    description: Device inventory produced
+    test: "ls $HOME/workspace/**/iot.* $HOME/workspace/iot.* 2>/dev/null | head -1 | grep -q ."

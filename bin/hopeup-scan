@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# HOPEUP code-review engine — runs the SAST/secret/dependency scanners that are
+# installed and consolidates them into one markdown report. Review YOUR OWN code
+# or code you're authorized to assess.
+# Usage: hopeup-scan [path] [-o report.md]
+set -uo pipefail
+TARGET="${1:-.}"; shift || true
+OUT="hopeup-codereview-$(date +%Y%m%d-%H%M).md"
+[ "${1:-}" = "-o" ] && OUT="${2:?}"
+have(){ command -v "$1" >/dev/null 2>&1; }
+sec(){ printf '\n## %s\n\n```\n' "$1" >>"$OUT"; }
+end(){ printf '```\n' >>"$OUT"; }
+
+{ echo "# HOPEUP code review — \`$TARGET\`"; echo; echo "Generated: $(date -u) · authorized review only"; } >"$OUT"
+
+ran=0
+if have semgrep; then sec "SAST (semgrep)"; semgrep --error --quiet --config=auto "$TARGET" 2>&1 | tail -200 >>"$OUT"; end; ran=1; fi
+if have bandit;  then sec "Python security (bandit)"; bandit -r "$TARGET" -ll 2>&1 | tail -120 >>"$OUT"; end; ran=1; fi
+if have gitleaks; then sec "Secrets (gitleaks)"; gitleaks detect --source "$TARGET" --no-banner 2>&1 | tail -120 >>"$OUT"; end; ran=1; fi
+if have trivy;   then sec "Dependencies & misconfig (trivy)"; trivy fs --quiet --scanners vuln,secret,misconfig "$TARGET" 2>&1 | tail -200 >>"$OUT"; end; ran=1; fi
+if have npm && [ -f "$TARGET/package.json" ]; then sec "npm audit"; (cd "$TARGET" && npm audit 2>&1 | tail -80) >>"$OUT"; end; ran=1; fi
+
+if [ "$ran" = 0 ]; then
+  { echo; echo "> No scanners found. Install any of: semgrep, bandit, gitleaks, trivy."; echo "> On HOPEUP these ship preinstalled."; } >>"$OUT"
+fi
+echo "Report written: $OUT"
