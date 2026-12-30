@@ -71,7 +71,11 @@ async function flushDB() {
   catch (e) { console.error('[store] Supabase save failed, will retry:', e.message); _dirty = true; if (!_saveTimer) _saveTimer = setTimeout(flushDB, 4000); }
 }
 let DB = {};
-function ensureCollections() { for (const k of ['users', 'certs', 'programs', 'submissions', 'posts']) if (!DB[k]) DB[k] = (k === 'posts' ? [] : {}); }
+function ensureCollections() {
+  for (const k of ['users', 'certs', 'programs', 'submissions']) if (!DB[k]) DB[k] = {};
+  for (const k of ['posts', 'sessions']) if (!Array.isArray(DB[k])) DB[k] = [];
+  if (!DB.meta || typeof DB.meta !== 'object') DB.meta = {};
+}
 
 // ---------- auth helpers ----------
 function hashPw(pw, salt = crypto.randomBytes(16).toString('hex')) {
@@ -86,6 +90,8 @@ function userFromReq(req) { const c = (req.headers.cookie || '').split(';').map(
 const EMAIL_RE = /^[^\s@"']{1,64}@[^\s@"']{1,255}\.[a-z]{2,}$/i;
 function validEmail(e) { return typeof e === 'string' && EMAIL_RE.test(e) && !['__proto__', 'constructor', 'prototype'].includes(e.toLowerCase()); }
 function hasUser(key) { return Object.prototype.hasOwnProperty.call(DB.users, key); }
+const ADMIN_EMAILS = (process.env.HOPEUP_ADMINS || '').toLowerCase().split(',').map(s => s.trim()).filter(Boolean);
+function isAdmin(email) { return !!email && (ADMIN_EMAILS.includes(email) || (DB.meta && DB.meta.adminEmail === email)); }
 
 // ---------- course catalog from ../education ----------
 function readTitle(dir) {
@@ -246,6 +252,8 @@ const server = http.createServer(async (req, res) => {
     const key = email.toLowerCase();
     if (hasUser(key)) return json(res, 409, { error: 'An account with that email already exists.' });
     DB.users[key] = { name, email: key, handle: uniqueHandle(name || key), pw: hashPw(password), progress: [], xp: 0, notes: {}, joined: new Date().toISOString(), plan: 'student' };
+    // first account to register becomes the platform owner/admin (unless an admin env list is set)
+    if (!DB.meta.adminEmail && !ADMIN_EMAILS.length) DB.meta.adminEmail = key;
     saveDB(DB);
     return json(res, 200, { ok: true }, { 'Set-Cookie': `hopeup=${makeToken(key)}; ${COOKIE}` });
   }
@@ -263,7 +271,7 @@ const server = http.createServer(async (req, res) => {
     const u = DB.users[email];
     const certs = Object.values(DB.certs).filter(c => c.email === email);
     if (!u.handle) { u.handle = uniqueHandle(u.name || u.email); saveDB(DB); }
-    return json(res, 200, { name: u.name, email: u.email, handle: u.handle, xp: u.xp, level: levelFor(u.xp), plan: u.plan, progress: u.progress, certs });
+    return json(res, 200, { name: u.name, email: u.email, handle: u.handle, xp: u.xp, level: levelFor(u.xp), plan: u.plan, progress: u.progress, certs, admin: isAdmin(email) });
   }
   if (p === '/healthz') return json(res, 200, { ok: true, service: 'hopeup-platform', users: Object.keys(DB.users).length });
   if (p === '/api/catalog') return json(res, 200, { tracks: CATALOG });
@@ -286,7 +294,50 @@ const server = http.createServer(async (req, res) => {
     const mid = url.searchParams.get('id') || '';
     return json(res, 200, { text: u.notes[mid] || '' });
   }
-  if (p === '/api/schedule') return json(res, 200, { sessions: SCHEDULE, discord: DISCORD_URL && !DISCORD_URL.includes('your-invite') ? DISCORD_URL : '' });
+  if (p === '/api/schedule') {
+    if (req.method === 'POST') {           // any logged-in member can add a live session
+      const email = userFromReq(req); if (!email) return json(res, 401, { error: 'not logged in' });
+      if (!rateLimit(ip, 'sched', 20, 600000)) return json(res, 429, { error: 'Slow down a little.' });
+      const b = await body(req); if (!b.title || !b.date) return json(res, 400, { error: 'title and date required' });
+      const s = { id: id('S'), title: String(b.title).slice(0, 120), date: String(b.date).slice(0, 10), time: String(b.time || '').slice(0, 20),
+        track: String(b.track || '').slice(0, 40), host: DB.users[email].name, link: /^https?:\/\//.test(b.link || '') ? String(b.link).slice(0, 300) : '', owner: email };
+      DB.sessions.unshift(s); DB.sessions = DB.sessions.slice(0, 500); saveDB(DB);
+      return json(res, 200, { ok: true, session: s });
+    }
+    if (req.method === 'DELETE') {         // owner or admin can remove
+      const email = userFromReq(req); if (!email) return json(res, 401, { error: 'not logged in' });
+      const sid = url.searchParams.get('id'); const s = DB.sessions.find(x => x.id === sid);
+      if (!s) return json(res, 404, { error: 'not found' });
+      if (s.owner !== email && !isAdmin(email)) return json(res, 403, { error: 'not yours' });
+      DB.sessions = DB.sessions.filter(x => x.id !== sid); saveDB(DB);
+      return json(res, 200, { ok: true });
+    }
+    const email = userFromReq(req);
+    const weekly = SCHEDULE.map(s => ({ ...s, kind: 'weekly' }));
+    const custom = DB.sessions.map(s => ({ ...s, kind: 'event', mine: email && s.owner === email }));
+    return json(res, 200, { sessions: weekly, events: custom, discord: DISCORD_URL && !DISCORD_URL.includes('your-invite') ? DISCORD_URL : '' });
+  }
+  if (p === '/api/admin/stats') {
+    const email = userFromReq(req); if (!isAdmin(email)) return json(res, 403, { error: 'admins only' });
+    const users = Object.values(DB.users), subs = Object.values(DB.submissions), progs = Object.values(DB.programs);
+    const paid = subs.filter(s => s.payout);
+    const totalPaid = paid.reduce((a, s) => a + (s.payout?.net || 0), 0) / 100;
+    const totalFees = paid.reduce((a, s) => a + (s.payout?.fee || 0), 0) / 100;
+    const sevCount = subs.reduce((a, s) => (a[s.severity] = (a[s.severity] || 0) + 1, a), {});
+    const planCount = users.reduce((a, u) => (a[u.plan] = (a[u.plan] || 0) + 1, a), {});
+    return json(res, 200, {
+      counts: { users: users.length, certs: Object.keys(DB.certs).length, programs: progs.length, submissions: subs.length, posts: DB.posts.length, sessions: DB.sessions.length },
+      revenue: { payouts: totalPaid, fees: totalFees, pro: planCount.pro || 0 },
+      plans: planCount, severities: sevCount,
+      recentUsers: users.slice(-8).reverse().map(u => ({ name: u.name, handle: u.handle, plan: u.plan, xp: u.xp, joined: u.joined })),
+      recentSubs: subs.slice(-8).reverse().map(s => ({ title: s.title, severity: s.severity, status: s.status, program: s.programTitle, reward: s.reward })),
+      recentPosts: DB.posts.slice(0, 8).map(p => ({ author: p.author, text: p.text.slice(0, 100), at: p.at })),
+      topHunters: (() => { const W = { low: 1, medium: 3, high: 7, critical: 12 }; const by = {};
+        for (const s of subs) { if (!['accepted', 'resolved', 'paid'].includes(s.status)) continue; const u = DB.users[s.hunter]; if (!u) continue;
+          by[s.hunter] = by[s.hunter] || { name: u.name, rep: 0, earned: 0 }; by[s.hunter].rep += W[s.severity] || 1; by[s.hunter].earned += s.reward || 0; }
+        return Object.values(by).sort((a, b) => b.rep - a.rep).slice(0, 8); })(),
+    });
+  }
   if (p === '/api/curriculum') return json(res, 200, curriculum());
 
   if (p === '/api/complete' && req.method === 'POST') {

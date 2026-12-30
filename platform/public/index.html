@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<div class="bg-orbs" aria-hidden="true"><span></span><span></span><span></span></div>
 <header class="nav"><div class="wrap nav__inner">
   <a class="brand" href="#" data-nav="home"><span class="bulb" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24"><path class="bulb__glass" d="M12 2.5a6.5 6.5 0 0 0-3.8 11.8c.6.45.9 1.15.9 1.9v.3h5.8v-.3c0-.75.3-1.45.9-1.9A6.5 6.5 0 0 0 12 2.5Z"/><path class="bulb__fil" d="M9.7 9.3 12 11.6l2.3-2.3M12 11.6v3.1"/><rect class="bulb__base" x="9.2" y="17.3" width="5.6" height="1.7" rx=".8"/><rect class="bulb__base" x="9.8" y="19.4" width="4.4" height="1.6" rx=".8"/><g class="bulb__rays"><path d="M12 .6v1.4M4.2 4.2l1 1M19.8 4.2l-1 1M1 12h1.4M21.6 12H23"/></g></svg></span>HOPEUP <em>Academy</em></a>
   <div class="nav__right" id="navRight"></div>
@@ -151,9 +152,21 @@
     <div class="dash__head card"><div><h2>💬 Community</h2><p class="muted">Discuss, share, and join live mentor sessions. Everything here works in-platform — no external sign-up needed.</p></div>
       <span id="discordWrap"></span></div>
 
-    <h3>📅 This week's live sessions</h3>
-    <div id="schedule" class="certs" style="margin-bottom:8px"></div>
-    <p class="muted" style="margin-bottom:22px">Sessions run in the live room (link posted at session time). Times are UTC.</p>
+    <h3>📅 Live sessions & calendar</h3>
+    <div id="schedule" class="certs" style="margin-bottom:10px"></div>
+    <details class="card addsess"><summary>➕ Add your own live session</summary>
+      <form id="addSession" class="addsess__form">
+        <input name="title" placeholder="Session title (e.g. Live SQLi walkthrough)" required>
+        <div class="addsess__row">
+          <input name="date" type="date" required>
+          <input name="time" placeholder="Time e.g. 18:00 UTC">
+          <input name="track" placeholder="Track (optional)">
+        </div>
+        <input name="link" placeholder="Join link (Zoom/Meet, optional) — https://…">
+        <button class="btn btn--solid">Add to calendar</button>
+      </form>
+    </details>
+    <p class="muted" style="margin:10px 0 22px">Pick a date and add a session anyone can join. Weekly mentor sessions are shown too. Times are UTC.</p>
 
     <div class="comm__grid">
       <div>
@@ -169,6 +182,21 @@
         <div id="commRes" class="card"></div>
       </div>
     </div>
+  </section>
+</template>
+
+<template id="tpl-admin">
+  <section>
+    <div class="dash__head card"><div><h2>⚙️ Admin control center</h2><p class="muted">Live view of the whole platform — members, learning, the bug-bounty marketplace and the community. Owner only.</p></div>
+      <span class="badge">OWNER</span></div>
+    <div id="aTiles" class="atiles"></div>
+    <div class="admin-grid">
+      <div class="card"><h3>🆕 Newest members</h3><div id="aUsers"></div></div>
+      <div class="card"><h3>📨 Latest reports</h3><div id="aSubs"></div></div>
+      <div class="card"><h3>🏆 Top hunters</h3><div id="aHunters"></div></div>
+      <div class="card"><h3>💬 Recent posts</h3><div id="aPosts"></div></div>
+    </div>
+    <p class="muted" style="margin-top:14px">SOC / network monitoring (live logs, packet view, detections) is the next module — see the roadmap.</p>
   </section>
 </template>
 

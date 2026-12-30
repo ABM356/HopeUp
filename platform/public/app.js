@@ -13,7 +13,7 @@ document.addEventListener('click', e => {
 
 async function refreshMe() { try { me = await api('/api/me'); if (me.error) me = null; } catch { me = null; } window.ME = me; renderNav(); }
 function renderNav() {
-  if (me) navRight.innerHTML = `<button class="btn btn--ghost" data-nav="dash">Academy</button><button class="btn btn--ghost" data-nav="resources">Resources</button><button class="btn btn--ghost" data-nav="hunter">Bug Hunter</button><button class="btn btn--ghost" data-nav="leaderboard">Leaderboard</button><button class="btn btn--ghost" data-nav="community">Community</button><button class="btn btn--ghost" id="logout">Log out</button>`;
+  if (me) navRight.innerHTML = `<button class="btn btn--ghost" data-nav="dash">Academy</button><button class="btn btn--ghost" data-nav="resources">Resources</button><button class="btn btn--ghost" data-nav="hunter">Bug Hunter</button><button class="btn btn--ghost" data-nav="leaderboard">Leaderboard</button><button class="btn btn--ghost" data-nav="community">Community</button>${me.admin ? '<button class="btn btn--ghost" data-nav="admin">⚙ Admin</button>' : ''}<button class="btn btn--ghost" id="logout">Log out</button>`;
   else navRight.innerHTML = `<button class="btn btn--ghost" data-nav="login">Log in</button><button class="btn btn--solid" data-nav="register">Sign up</button>`;
   const lo = document.getElementById('logout'); if (lo) lo.onclick = async () => { await fetch('/api/logout'); me = null; renderNav(); nav('home'); };
 }
@@ -30,6 +30,7 @@ async function route(where, arg) {
   if (where === 'resources') { if (!me) return nav('login'); return renderResources(); }
   if (where === 'hunter') { if (!me) return nav('login'); return renderHunter(); }
   if (where === 'community') { if (!me) return nav('login'); return renderCommunity(); }
+  if (where === 'admin') { if (!me) return nav('login'); return renderAdmin(); }
   if (where === 'leaderboard') { return renderLeaderboard(); }
 }
 
@@ -132,7 +133,7 @@ async function renderLesson(mid) {
   view.appendChild(tpl('lesson'));
   document.getElementById('lessonBack').onclick = () => nav('track', trackId);
   const data = await api('/api/module?id=' + encodeURIComponent(mid));
-  document.getElementById('lessonContent').innerHTML = data.readme ? md(data.readme) : '<p class="muted">Lesson notes coming soon.</p>';
+  renderDeck(document.getElementById('lessonContent'), data.readme || '');
   document.getElementById('lessonLab').innerHTML = data.lab ? md(data.lab) : '<p class="muted">No lab for this lesson.</p>';
   const btn = document.getElementById('lessonDone');
   const done = me.progress.includes(mid);
@@ -164,6 +165,30 @@ function wireTutor(form, input, log) {
     } catch { thinking.textContent = 'Tutor unavailable right now.'; }
     log.scrollTop = log.scrollHeight;
   };
+}
+
+// split a lesson README into slides (by ## headings) and show them as a deck
+function renderDeck(container, markdown) {
+  const raw = String(markdown).trim();
+  const slides = []; const m = raw.split(/\n(?=##\s)/);
+  if (m.length) { slides.push(m[0]); for (let i = 1; i < m.length; i++) slides.push(m[i]); }
+  if (!slides.length) slides.push(raw || 'Lesson coming soon.');
+  let i = 0;
+  container.innerHTML = `<div class="deck"><div class="deck__slide md"></div>
+    <div class="deck__nav"><button class="btn btn--ghost" id="dPrev">← Prev</button>
+      <span class="deck__dots"></span>
+      <button class="btn btn--solid" id="dNext">Next →</button></div></div>`;
+  const slide = container.querySelector('.deck__slide'), dots = container.querySelector('.deck__dots');
+  const prev = container.querySelector('#dPrev'), next = container.querySelector('#dNext');
+  const draw = () => {
+    slide.innerHTML = md(slides[i]); slide.scrollTop = 0;
+    dots.innerHTML = slides.map((_, k) => `<span class="deck__dot ${k === i ? 'on' : ''}"></span>`).join('') + `<span class="deck__count">${i + 1} / ${slides.length}</span>`;
+    prev.disabled = i === 0; next.textContent = i === slides.length - 1 ? 'Finish ✓' : 'Next →';
+    dots.querySelectorAll('.deck__dot').forEach((d, k) => d.onclick = () => { i = k; draw(); });
+  };
+  prev.onclick = () => { if (i > 0) { i--; draw(); } };
+  next.onclick = () => { if (i < slides.length - 1) { i++; draw(); } };
+  draw();
 }
 
 async function renderResources() {
@@ -245,12 +270,47 @@ async function renderHunter() {
   load(); loadSubs();
 }
 
+async function renderAdmin() {
+  await refreshMe(); if (!me || !me.admin) return nav('dash');
+  view.appendChild(tpl('admin'));
+  const s = await api('/api/admin/stats');
+  if (s.error) { view.innerHTML = `<p class="muted">${esc(s.error)}</p>`; return; }
+  const tile = (n, v, ic) => `<div class="atile"><div class="atile__ic">${ic}</div><div><b>${v}</b><span>${n}</span></div></div>`;
+  document.getElementById('aTiles').innerHTML =
+    tile('Members', s.counts.users, '👥') + tile('Certificates', s.counts.certs, '🎓') +
+    tile('Programs', s.counts.programs, '🐛') + tile('Reports', s.counts.submissions, '📨') +
+    tile('Posts', s.counts.posts, '💬') + tile('Live sessions', s.counts.sessions, '📅') +
+    tile('Pro members', s.revenue.pro, '⭐') + tile('Fees earned', '$' + s.revenue.fees.toFixed(0), '💰');
+  const list = (arr, fn, empty) => arr && arr.length ? arr.map(fn).join('') : `<p class="muted">${empty}</p>`;
+  document.getElementById('aUsers').innerHTML = list(s.recentUsers, u =>
+    `<div class="mod"><div class="mod__b"><b>${esc(u.name)}</b> <span class="muted">@${esc(u.handle)}</span><div class="muted">${esc(u.plan)} · ${u.xp} XP · ${new Date(u.joined).toLocaleDateString()}</div></div></div>`, 'No members yet.');
+  document.getElementById('aSubs').innerHTML = list(s.recentSubs, x =>
+    `<div class="mod"><div class="mod__b"><b>${esc(x.title)}</b> <span class="badge" style="text-transform:uppercase">${esc(x.severity)}</span><div class="muted">${esc(x.program || '')} · ${esc(x.status)}${x.reward ? ' · $' + x.reward : ''}</div></div></div>`, 'No reports yet.');
+  document.getElementById('aHunters').innerHTML = list(s.topHunters, (h, i) =>
+    `<div class="mod"><div class="mod__b"><b>${['🥇', '🥈', '🥉'][i] || '#' + (i + 1)} ${esc(h.name)}</b><div class="muted">$${h.earned} earned</div></div><span class="badge">${h.rep} rep</span></div>`, 'No ranked hunters yet.');
+  document.getElementById('aPosts').innerHTML = list(s.recentPosts, p =>
+    `<div class="mod"><div class="mod__b"><b>${esc(p.author)}</b> <span class="muted">${new Date(p.at).toLocaleString()}</span><div>${esc(p.text)}</div></div></div>`, 'No posts yet.');
+}
+
 async function renderCommunity() {
   view.appendChild(tpl('community'));
   const [{ posts }, sched, R] = await Promise.all([api('/api/posts'), api('/api/schedule'), api('/api/resources')]);
-  // schedule
-  document.getElementById('schedule').innerHTML = (sched.sessions || []).map(s =>
-    `<div class="certcard"><div><b>${esc(s.title)}</b><div class="muted">${esc(s.day)} · ${esc(s.time)} · ${esc(s.host)}</div></div><span class="badge">${esc(s.track)}</span></div>`).join('');
+  const drawSched = (sc) => {
+    const weekly = (sc.sessions || []).map(s =>
+      `<div class="certcard"><div><b>${esc(s.title)}</b><div class="muted">${esc(s.day)} · ${esc(s.time)} · ${esc(s.host)}</div></div><span class="badge">${esc(s.track)}</span></div>`).join('');
+    const events = (sc.events || []).map(s =>
+      `<div class="certcard"><div><b>${esc(s.title)}</b><div class="muted">📆 ${esc(s.date)} ${esc(s.time)} · ${esc(s.host)}${s.link ? ` · <a href="${esc(s.link)}" target="_blank" style="color:var(--p)">join link</a>` : ''}</div></div><span style="display:flex;gap:6px;align-items:center">${s.track ? `<span class="badge">${esc(s.track)}</span>` : ''}${s.mine || (me && me.admin) ? `<button class="btn btn--ghost" data-del="${s.id}" style="padding:4px 9px">✕</button>` : ''}</span></div>`).join('');
+    document.getElementById('schedule').innerHTML = (events || '') + (weekly || '') || '<p class="muted">No sessions yet — add one below.</p>';
+    document.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
+      await api('/api/schedule?id=' + b.dataset.del, { method: 'DELETE' }); drawSched(await api('/api/schedule')); });
+  };
+  drawSched(sched);
+  // add-a-session form
+  const af = document.getElementById('addSession');
+  if (af) af.onsubmit = async e => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.target));
+    if (!f.title || !f.date) { toast('Title and date needed'); return; }
+    const r = await api('/api/schedule', { method: 'POST', body: JSON.stringify(f) });
+    if (r.ok) { toast('Session added 📅'); e.target.reset(); drawSched(await api('/api/schedule')); } else toast(r.error || 'Could not add'); };
   // discord (only if a real invite is configured)
   const dw = document.getElementById('discordWrap');
   dw.innerHTML = sched.discord ? `<a class="btn btn--solid" href="${esc(sched.discord)}" target="_blank" rel="noopener">Join Discord</a>` : '';

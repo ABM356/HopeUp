@@ -146,3 +146,55 @@ input,textarea,select{font-family:inherit;font-size:15px}
 .tutor__in input{flex:1;background:#06101f;border:1px solid var(--line);border-radius:9px;color:var(--ink);padding:9px 11px}
 .tutor__in input:focus{outline:none;border-color:var(--p)}
 .tutor__in .btn{padding:9px 16px}
+
+/* ===== animated background orbs ===== */
+.bg-orbs{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
+.bg-orbs span{position:absolute;border-radius:50%;filter:blur(70px);opacity:.33;will-change:transform}
+.bg-orbs span:nth-child(1){width:46vw;height:46vw;left:-10vw;top:-12vw;background:radial-gradient(circle,#6d5efc,transparent 70%);animation:orb1 26s ease-in-out infinite}
+.bg-orbs span:nth-child(2){width:38vw;height:38vw;right:-8vw;top:18vh;background:radial-gradient(circle,#18c6b5,transparent 70%);animation:orb2 32s ease-in-out infinite}
+.bg-orbs span:nth-child(3){width:34vw;height:34vw;left:30vw;bottom:-14vw;background:radial-gradient(circle,#ff7ac6,transparent 70%);animation:orb3 29s ease-in-out infinite}
+@keyframes orb1{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(8vw,6vh) scale(1.15)}}
+@keyframes orb2{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(-7vw,9vh) scale(1.1)}}
+@keyframes orb3{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(5vw,-7vh) scale(1.18)}}
+
+/* ===== lesson slide deck ===== */
+.deck{display:flex;flex-direction:column;min-height:300px}
+.deck__slide{animation:slideIn .32s ease both}
+@keyframes slideIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.deck__nav{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.deck__dots{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.deck__dot{width:9px;height:9px;border-radius:50%;background:var(--line);cursor:pointer;transition:transform .2s,background .2s}
+.deck__dot:hover{transform:scale(1.25)}
+.deck__dot.on{background:var(--p);box-shadow:0 0 0 4px rgba(109,94,252,.18)}
+.deck__count{margin-left:8px;font-size:.82rem;color:var(--muted)}
+
+/* ===== admin dashboard ===== */
+.atiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:14px 0}
+.atile{display:flex;align-items:center;gap:12px;padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--card);transition:transform .18s,box-shadow .18s}
+.atile:hover{transform:translateY(-3px);box-shadow:0 10px 26px rgba(0,0,0,.18)}
+.atile__ic{font-size:1.6rem;filter:saturate(1.2)}
+.atile b{font-size:1.5rem;display:block;line-height:1.1}
+.atile span{color:var(--muted);font-size:.82rem}
+.admin-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:6px}
+.admin-grid .mod{padding:10px 0;border-bottom:1px solid var(--line)}
+.admin-grid .mod:last-child{border-bottom:0}
+@media(max-width:800px){.admin-grid{grid-template-columns:1fr}}
+
+/* ===== add-session / calendar ===== */
+.addsess{padding:12px 16px}
+.addsess summary{cursor:pointer;font-weight:600;color:var(--p)}
+.addsess__form{display:flex;flex-direction:column;gap:9px;margin-top:12px}
+.addsess__row{display:flex;gap:9px;flex-wrap:wrap}
+.addsess__row input{flex:1;min-width:130px}
+.addsess input,.addsess button{padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--fg)}
+.addsess button{cursor:pointer}
+
+/* ===== extra motion polish (respects reduced motion below) ===== */
+.card,.atile,.certcard,.mod,.btn{transition:transform .18s ease,box-shadow .18s ease,background .18s ease}
+.btn--solid:hover{transform:translateY(-2px)}
+.badge{animation:pop .3s ease both}
+@keyframes pop{from{transform:scale(.8);opacity:0}to{transform:scale(1);opacity:1}}
+@media(prefers-reduced-motion:reduce){
+  .bg-orbs span,.deck__slide,.badge{animation:none!important}
+  .atile:hover,.btn--solid:hover,.card:hover{transform:none!important}
+}
