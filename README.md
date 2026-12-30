@@ -87,6 +87,7 @@ hopeup/
 ├── packages/              # tool lists (the source of "what's installed")
 ├── ai/                    # Ollama/Open WebUI setup + assistant prompt packs
 ├── engagements/           # client workflow: templates + PDF report pipeline
+├── website/              # enterprise marketing + sales site with integrated AI
 ├── education/             # curriculum: foundations, web, wireless, ai-security… + cheatsheets
 └── branding/              # theme colors, logo spec
 ```

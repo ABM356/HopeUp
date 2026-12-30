@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HOPEUP — Security & Learning OS for Teams</title>
+<meta name="description" content="HOPEUP is an enterprise security operating system and training platform: a Kali-derived workbench, hands-on courses, an A-to-Z pentest engagement workflow, and an integrated private AI assistant.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<!-- ======================= NAV ======================= -->
+<header class="nav" id="top">
+  <div class="wrap nav__inner">
+    <a class="brand" href="#top"><span class="brand__chev">▲</span>HOPEUP</a>
+    <nav class="nav__links">
+      <a href="#features">Platform</a>
+      <a href="#tracks">Training</a>
+      <a href="#workflow">Engagements</a>
+      <a href="#pricing">Pricing</a>
+      <a href="#resources">Resources</a>
+    </nav>
+    <div class="nav__cta">
+      <button class="btn btn--ghost" id="openAI">Ask the AI</button>
+      <a class="btn btn--solid" href="#pricing">Get HOPEUP</a>
+    </div>
+  </div>
+</header>
+
+<!-- ======================= HERO ======================= -->
+<section class="hero">
+  <div class="hero__grid" aria-hidden="true"></div>
+  <div class="wrap hero__inner">
+    <span class="pill">Enterprise security OS · training · AI</span>
+    <h1>The security operating system<br><span class="grad">your whole team levels up on.</span></h1>
+    <p class="lede">A Kali-derived workbench, hands-on courses, and an A-to-Z engagement workflow — with a private AI assistant built in. For students, consultancies, and enterprises of every size. Authorized testing only, done beautifully.</p>
+    <div class="hero__actions">
+      <a class="btn btn--solid btn--lg" href="#pricing">Start free trial</a>
+      <a class="btn btn--ghost btn--lg" href="#features">See the platform</a>
+    </div>
+    <div class="stats">
+      <div><b data-count="1200">0</b><span>pre-installed tools</span></div>
+      <div><b data-count="40">0</b><span>guided labs</span></div>
+      <div><b data-count="5">0</b><span>learning tracks</span></div>
+      <div><b>100%</b><span>runs on your infra</span></div>
+    </div>
+    <p class="stats__note">Stats are illustrative placeholders — swap in your real numbers before launch.</p>
+  </div>
+</section>
+
+<!-- ======================= LOGOS ======================= -->
+<section class="band">
+  <div class="wrap band__inner">
+    <span>Built for</span>
+    <div class="band__logos">
+      <div>Students</div><div>Bug-bounty hunters</div><div>Consultancies</div><div>Blue teams</div><div>Enterprise SOCs</div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= FEATURES ======================= -->
+<section id="features" class="section">
+  <div class="wrap">
+    <h2 class="h2">One platform, the whole offensive-to-defensive lifecycle</h2>
+    <p class="sub">Everything a security professional touches, in a single themed environment — deployable as Docker, a VM, or a full installable OS.</p>
+    <div class="cards">
+      <article class="card"><div class="ic">⚡</div><h3>Pre-loaded workbench</h3><p>Kali base with a curated toolset — recon, web, network, wireless, exploitation, forensics, and malware analysis — plus a beautiful themed terminal and the <code>hopeup</code> CLI.</p></article>
+      <article class="card"><div class="ic">🤖</div><h3>Private AI assistant</h3><p>Ollama + Open WebUI run on your infrastructure. Recon planning, log triage, report writing, and LLM-security testing — no data leaves your estate.</p></article>
+      <article class="card"><div class="ic">🎓</div><h3>Hands-on training</h3><p>Guided tracks with labs and auto-graded checks. Students learn by doing against their own targets, then earn verifiable progress.</p></article>
+      <article class="card"><div class="ic">🧾</div><h3>Engagement workflow</h3><p>Client intake → authorization → methodology checklist → findings log → a polished, submittable PDF report. A-to-Z, standardized.</p></article>
+      <article class="card"><div class="ic">🔍</div><h3>Code & AI review</h3><p>Static analysis and vulnerability finding across source, plus prompt-injection and OWASP-LLM testing for your own AI systems.</p></article>
+      <article class="card"><div class="ic">🖼️</div><h3>File forensics</h3><p>Hidden-malware and steganography analysis for images, video, and binaries — static triage with YARA, strings, and disassembly in an isolated lab.</p></article>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= TRACKS ======================= -->
+<section id="tracks" class="section section--alt">
+  <div class="wrap">
+    <h2 class="h2">Learning tracks</h2>
+    <p class="sub">From first command to client-ready consultant. Each module ships with a lab and machine-checkable completion.</p>
+    <div class="tracks">
+      <div class="track"><span class="track__n">01</span><h3>Foundations</h3><p>Linux, networking, scripting, git.</p></div>
+      <div class="track"><span class="track__n">02</span><h3>Web security</h3><p>OWASP Top 10, Burp, bug bounty.</p></div>
+      <div class="track"><span class="track__n">03</span><h3>Network pentest</h3><p>Enumeration, services, pivoting.</p></div>
+      <div class="track"><span class="track__n">04</span><h3>Malware analysis</h3><p>Static & dynamic triage, YARA.</p></div>
+      <div class="track"><span class="track__n">05</span><h3>AI security</h3><p>Prompt injection, OWASP-LLM Top 10.</p></div>
+      <div class="track track--soon"><span class="track__n">+</span><h3>More incoming</h3><p>AD, privesc, cloud, red-team ops.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= WORKFLOW ======================= -->
+<section id="workflow" class="section">
+  <div class="wrap workflow">
+    <div class="workflow__text">
+      <h2 class="h2">Engagements, A to Z</h2>
+      <p class="sub">Standardize how your team delivers — from the first signed scope to the report in the client's inbox.</p>
+      <ol class="steps">
+        <li><b>Scope & authorize</b> — nothing runs until it's signed.</li>
+        <li><b>Recon → scan → exploit</b> — a guided methodology checklist.</li>
+        <li><b>Log everything</b> — commands and evidence captured automatically.</li>
+        <li><b>Report</b> — one command renders a branded PDF.</li>
+      </ol>
+      <a class="btn btn--solid" href="#pricing">Deploy to your team</a>
+    </div>
+    <div class="terminal">
+      <div class="terminal__bar"><span></span><span></span><span></span><em>hopeup</em></div>
+<pre class="terminal__body"><span class="c-p">operator@hopeup</span>:<span class="c-b">~</span>$ hopeup engage new acme
+Engagement created: ~/workspace/engagements/acme-20261230
+Next: edit 01-SCOPE.md and get written authorization.
+
+<span class="c-p">operator@hopeup</span>:<span class="c-b">~</span>$ hopeup report build
+<span class="c-g">Report written:</span> HOPEUP-Pentest-Report-20261230.pdf
+
+<span class="c-p">operator@hopeup</span>:<span class="c-b">~</span>$ hopeup learn check --all
+• foundations/01-linux-basics        <span class="c-g">→ 3/3</span>
+• web-security/01-owasp-intro        <span class="c-g">→ 1/1</span>
+<span class="blink">▋</span></pre>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= PRICING ======================= -->
+<section id="pricing" class="section section--alt">
+  <div class="wrap">
+    <h2 class="h2">Pricing that scales with you</h2>
+    <p class="sub">Self-hosted, so your data stays yours. Prices below are placeholders — set your own before launch.</p>
+    <div class="plans">
+      <div class="plan">
+        <h3>Student</h3><div class="price">$0<span>/mo</span></div>
+        <ul><li>Full workbench (Docker)</li><li>All learning tracks</li><li>Local AI assistant</li><li>Community support</li></ul>
+        <a class="btn btn--ghost" href="#">Start learning</a>
+      </div>
+      <div class="plan plan--feature">
+        <div class="plan__tag">Most popular</div>
+        <h3>Pro</h3><div class="price">$39<span>/mo</span></div>
+        <ul><li>Everything in Student</li><li>Engagement workflow + PDF reports</li><li>Code & AI review engine</li><li>File forensics suite</li><li>Priority updates</li></ul>
+        <a class="btn btn--solid" href="#">Start free trial</a>
+      </div>
+      <div class="plan">
+        <h3>Enterprise</h3><div class="price">Custom</div>
+        <ul><li>Everything in Pro</li><li>SSO + team management</li><li>Private AI models & fine-tunes</li><li>Audit logging & compliance</li><li>SLA & onboarding</li></ul>
+        <a class="btn btn--ghost" href="#contact">Talk to sales</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= RESOURCES ======================= -->
+<section id="resources" class="section">
+  <div class="wrap">
+    <h2 class="h2">The HOPEUP knowledge hub</h2>
+    <p class="sub">Cheatsheets, methodology, and AI-assisted answers for hackers, pentesters, and defenders — all in one place.</p>
+    <div class="cards cards--3">
+      <article class="card"><h3>Copy-paste cheatsheets</h3><p>Recon, scanning, web, wireless, scripting, reporting — ready to drop into any terminal.</p></article>
+      <article class="card"><h3>Methodology library</h3><p>Repeatable, standardized playbooks for every phase of an authorized engagement.</p></article>
+      <article class="card"><h3>Ask HOPEUP AI</h3><p>Your private assistant answers security questions and drafts work — grounded in your own docs.</p><button class="btn btn--solid" id="openAI2">Open AI assistant</button></article>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= CTA / CONTACT ======================= -->
+<section id="contact" class="cta">
+  <div class="wrap cta__inner">
+    <h2>Bring HOPEUP to your team.</h2>
+    <p>Deploy on your own infrastructure in minutes. Talk to us about enterprise rollout, training, and private AI.</p>
+    <form class="cta__form" onsubmit="return false">
+      <input type="email" placeholder="work@company.com" aria-label="Work email">
+      <button class="btn btn--solid">Request a demo</button>
+    </form>
+    <small>Demo form is a front-end placeholder — wire it to your CRM/endpoint before launch.</small>
+  </div>
+</section>
+
+<footer class="foot">
+  <div class="wrap foot__inner">
+    <div><a class="brand" href="#top"><span class="brand__chev">▲</span>HOPEUP</a><p>Security & learning OS. Authorized testing only.</p></div>
+    <div class="foot__cols">
+      <div><h4>Platform</h4><a href="#features">Workbench</a><a href="#workflow">Engagements</a><a href="#resources">Knowledge hub</a></div>
+      <div><h4>Learn</h4><a href="#tracks">Tracks</a><a href="#pricing">Pricing</a></div>
+      <div><h4>Company</h4><a href="#contact">Contact</a><a href="https://github.com/ABM356/HopeUp">GitHub</a></div>
+    </div>
+  </div>
+  <div class="wrap foot__legal">© <span id="yr"></span> HOPEUP · Use only on systems you own or are authorized to test.</div>
+</footer>
+
+<!-- ======================= AI ASSISTANT WIDGET ======================= -->
+<div class="ai" id="aiPanel" hidden>
+  <div class="ai__head">
+    <b>HOPEUP AI</b><span class="ai__status" id="aiStatus">local · private</span>
+    <button class="ai__close" id="aiClose" aria-label="Close">✕</button>
+  </div>
+  <div class="ai__log" id="aiLog">
+    <div class="msg msg--bot">Hi — I'm your HOPEUP assistant. Ask me about recon, a tool, a finding, or how to run an engagement. I only help with <b>authorized</b> testing.</div>
+  </div>
+  <form class="ai__form" id="aiForm">
+    <input id="aiInput" placeholder="Ask anything about security…" autocomplete="off">
+    <button class="btn btn--solid">Send</button>
+  </form>
+</div>
+<button class="ai__fab" id="aiFab" aria-label="Open AI assistant">✦</button>
+
+<script src="js/app.js"></script>
+</body>
+</html>
