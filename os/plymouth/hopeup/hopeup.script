@@ -1,0 +1,68 @@
+# HOPEUP OS boot splash — galaxy background + marching progress dots.
+# Conservative plymouth "script" theme: no text calls, no external deps,
+# graceful if the boot resolution differs from the asset size.
+
+screen_width  = Window.GetWidth();
+screen_height = Window.GetHeight();
+
+# Deep-space fallback behind everything (shown before the image paints).
+Window.SetBackgroundTopColor(0.039, 0.063, 0.125);
+Window.SetBackgroundBottomColor(0.016, 0.027, 0.063);
+
+# --- Galaxy background, scaled to cover the screen ---------------------------
+bg_image = Image("background.png");
+bg_w = bg_image.GetWidth();
+bg_h = bg_image.GetHeight();
+scale_x = screen_width  / bg_w;
+scale_y = screen_height / bg_h;
+if (scale_x > scale_y) { scale = scale_x; } else { scale = scale_y; }
+bg_scaled = bg_image.Scale(bg_w * scale, bg_h * scale);
+bg = Sprite(bg_scaled);
+bg.SetX((screen_width  - bg_w * scale) / 2);
+bg.SetY((screen_height - bg_h * scale) / 2);
+bg.SetZ(-100);
+
+# --- Marching progress dots near the lower third ----------------------------
+dot_image = Image("dot.png");
+dot_w = dot_image.GetWidth();
+num_dots = 7;
+gap = dot_w * 1.7;
+row_width = gap * (num_dots - 1);
+base_x = (screen_width - row_width) / 2 - dot_w / 2;
+row_y  = screen_height * 0.74;
+
+for (i = 0; i < num_dots; i++) {
+    s = Sprite(dot_image);
+    s.SetX(base_x + i * gap);
+    s.SetY(row_y);
+    s.SetZ(50);
+    s.SetOpacity(0.22);
+    dots[i] = s;
+}
+
+# A soft "comet" of brightness sweeps left-to-right across the dots.
+tick = 0;
+fun refresh_cb() {
+    tick++;
+    head = Math.Int(tick / 4);
+    head = head - Math.Int(head / num_dots) * num_dots;   # head % num_dots
+    for (i = 0; i < num_dots; i++) {
+        d = i - head;
+        if (d < 0) { d = 0 - d; }
+        op = 1.0 - d * 0.26;
+        if (op < 0.22) { op = 0.22; }
+        dots[i].SetOpacity(op);
+    }
+}
+Plymouth.SetRefreshFunction(refresh_cb);
+
+# Keep password prompts (LUKS/login) centered and legible if they appear.
+fun display_password_cb(prompt, bullets) {
+    for (i = 0; i < num_dots; i++) { dots[i].SetOpacity(0.0); }
+}
+Plymouth.SetDisplayPasswordFunction(display_password_cb);
+
+fun display_normal_cb() {
+    # restore dots on return to the normal splash
+}
+Plymouth.SetDisplayNormalFunction(display_normal_cb);

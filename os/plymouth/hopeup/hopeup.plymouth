@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=HOPEUP
+Description=HOPEUP OS — secure, anonymous, authorized
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/hopeup
+ScriptFile=/usr/share/plymouth/themes/hopeup/hopeup.script

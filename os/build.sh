@@ -47,7 +47,8 @@ lb config \
   --mirror-binary      "$MIRROR" \
   --iso-application "HOPEUP OS" \
   --iso-publisher "HOPEUP" \
-  --iso-volume "HOPEUP-OS-${VER}"
+  --iso-volume "HOPEUP-OS-${VER}" \
+  --bootappend-live "boot=live components quiet splash"
 
 # Inject the Kali archive signing key into the chroot BEFORE apt update runs,
 # so signature verification works even though only debian-archive-keyring is
@@ -85,6 +86,17 @@ install -D -m644 "${HERE}/branding/login-bg.png"  config/includes.chroot/usr/sha
 install -D -m644 "${HERE}/branding/grub-bg.png"   config/includes.chroot/usr/share/backgrounds/hopeup/grub-bg.png
 install -D -m644 "${HERE}/branding/logo.png"      config/includes.chroot/usr/share/hopeup/logo.png
 install -D -m644 "${HERE}/branding/logo-256.png"  config/includes.chroot/usr/share/hopeup/logo-256.png
+
+# Animated boot splash (Plymouth): theme script + glowing dot + galaxy backdrop
+PLY=config/includes.chroot/usr/share/plymouth/themes/hopeup
+install -D -m644 "${HERE}/plymouth/hopeup/hopeup.plymouth" "${PLY}/hopeup.plymouth"
+install -D -m644 "${HERE}/plymouth/hopeup/hopeup.script"   "${PLY}/hopeup.script"
+install -D -m644 "${HERE}/plymouth/hopeup/dot.png"         "${PLY}/dot.png"
+install -D -m644 "${HERE}/branding/wallpaper.png"          "${PLY}/background.png"
+
+# Live animated galaxy wallpaper (nebula drift + flying stars)
+install -D -m755 "${HERE}/live-wallpaper/hopeup-live-wallpaper" \
+  config/includes.chroot/usr/local/bin/hopeup-live-wallpaper
 
 # pass the chosen AI model into the build-time bake hook
 mkdir -p config/includes.chroot/etc/hopeup

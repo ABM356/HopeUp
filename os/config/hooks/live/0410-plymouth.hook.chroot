@@ -1,0 +1,43 @@
+#!/bin/sh
+# Make HOPEUP the default Plymouth boot-splash theme.
+set -e
+
+THEME=hopeup
+THEME_DIR="/usr/share/plymouth/themes/${THEME}"
+
+if [ ! -f "${THEME_DIR}/${THEME}.plymouth" ]; then
+    echo "HOPEUP: plymouth theme not staged, skipping."
+    exit 0
+fi
+
+# Register the theme as the default via plymouth's own tool when present,
+# falling back to the update-alternatives mechanism Kali/Debian use.
+if command -v plymouth-set-default-theme >/dev/null 2>&1; then
+    plymouth-set-default-theme "${THEME}" || true
+fi
+
+# Ensure the alternatives default.plymouth points at our theme (Kali diverts
+# /etc/plymouth/plymouthd.conf and selects the splash via this alternative).
+if command -v update-alternatives >/dev/null 2>&1; then
+    update-alternatives --install \
+        /usr/share/plymouth/themes/default.plymouth default.plymouth \
+        "${THEME_DIR}/${THEME}.plymouth" 200 || true
+    update-alternatives --set default.plymouth \
+        "${THEME_DIR}/${THEME}.plymouth" || true
+fi
+
+# Also pin it in plymouthd.conf so the theme is unambiguous.
+CONF=/etc/plymouth/plymouthd.conf
+mkdir -p /etc/plymouth
+if [ -f "$CONF" ] && grep -q '^Theme=' "$CONF" 2>/dev/null; then
+    sed -i "s/^Theme=.*/Theme=${THEME}/" "$CONF"
+else
+    printf '[Daemon]\nTheme=%s\n' "${THEME}" > "$CONF"
+fi
+
+# Rebuild the initramfs so the splash is embedded for every kernel.
+if command -v update-initramfs >/dev/null 2>&1; then
+    update-initramfs -u || true
+fi
+
+echo "HOPEUP boot splash set to '${THEME}'."

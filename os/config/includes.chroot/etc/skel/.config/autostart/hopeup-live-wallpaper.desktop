@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=HOPEUP Live Wallpaper
+Comment=Animated galaxy desktop background (nebula drift + flying stars)
+Exec=sh -c 'sleep 3; exec hopeup-live-wallpaper'
+OnlyShowIn=XFCE;
+X-GNOME-Autostart-enabled=true
+NoDisplay=false
+Terminal=false

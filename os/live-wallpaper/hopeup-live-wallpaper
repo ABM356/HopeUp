@@ -1,0 +1,222 @@
+#!/usr/bin/env python3
+# HOPEUP OS — live galaxy wallpaper.
+# A desktop-level window that renders the branded galaxy with gently drifting
+# nebula clouds and a field of slowly flying stars. Lightweight (CPU/Cairo),
+# capped frame rate, and it fails silently to the static wallpaper if anything
+# is missing — so it can never leave the user with a black desktop.
+#
+#   hopeup-live-wallpaper            run the animation
+#   hopeup-live-wallpaper --off      stop any running instance
+#
+import os, sys, math, random, signal, subprocess
+
+BASE_IMAGE = "/usr/share/backgrounds/hopeup/wallpaper.png"
+FPS        = int(os.environ.get("HOPEUP_WP_FPS", "24"))
+N_STARS    = int(os.environ.get("HOPEUP_WP_STARS", "120"))
+
+def _stop_others():
+    try:
+        subprocess.run(["pkill", "-f", "hopeup-live-wallpaper"], check=False)
+    except Exception:
+        pass
+
+if "--off" in sys.argv or "--stop" in sys.argv:
+    _stop_others()
+    sys.exit(0)
+
+try:
+    import gi
+    gi.require_version("Gtk", "3.0")
+    gi.require_version("Gdk", "3.0")
+    from gi.repository import Gtk, Gdk, GLib
+    import cairo
+except Exception as e:
+    # No GTK/Cairo — leave the static wallpaper in place.
+    sys.stderr.write("hopeup-live-wallpaper: GTK/Cairo unavailable: %s\n" % e)
+    sys.exit(0)
+
+
+# HOPEUP palette (teal / violet / blue), soft nebula blobs.
+NEBULAE = [
+    # (rgb, radius_frac, cx_phase, cy_phase, speed, max_alpha)
+    ((0.098, 0.902, 0.784), 0.55, 0.00, 0.30, 0.013, 0.16),  # teal
+    ((0.486, 0.302, 1.000), 0.65, 1.90, 2.10, 0.009, 0.14),  # violet
+    ((0.176, 0.486, 1.000), 0.50, 3.40, 1.10, 0.011, 0.12),  # blue
+]
+
+
+class Star:
+    __slots__ = ("x", "y", "r", "spd", "tw", "tws", "base")
+    def __init__(self, w, h):
+        self.reset(w, h, True)
+    def reset(self, w, h, anywhere=False):
+        self.x = random.uniform(0, w)
+        self.y = random.uniform(0, h) if anywhere else h + random.uniform(0, 40)
+        self.r = random.uniform(0.6, 1.9)
+        self.spd = random.uniform(4.0, 16.0) * (self.r / 1.9)   # px/sec, parallax by size
+        self.base = random.uniform(0.35, 0.9)
+        self.tw = random.uniform(0, math.tau)
+        self.tws = random.uniform(0.6, 1.8)
+
+
+class Wallpaper(Gtk.Window):
+    def __init__(self):
+        super().__init__(type=Gtk.WindowType.TOPLEVEL)
+        self.set_app_paintable(True)
+        self.set_decorated(False)
+        self.set_skip_taskbar_hint(True)
+        self.set_skip_pager_hint(True)
+        self.set_accept_focus(False)
+        self.set_type_hint(Gdk.WindowTypeHint.DESKTOP)
+        self.set_keep_below(True)
+        try:
+            self.stick()
+        except Exception:
+            pass
+
+        screen = self.get_screen()
+        self.W = screen.get_width()
+        self.H = screen.get_height()
+        self.move(0, 0)
+        self.set_default_size(self.W, self.H)
+        self.resize(self.W, self.H)
+
+        # RGBA visual for smooth compositing where available.
+        vis = screen.get_rgba_visual()
+        if vis is not None:
+            self.set_visual(vis)
+
+        self.base_surface = self._load_base()
+        self.nebula_cache = self._build_nebulae()
+        self.star_sprite = self._build_star_sprite()
+        self.stars = [Star(self.W, self.H) for _ in range(N_STARS)]
+
+        self.connect("draw", self.on_draw)
+        self.connect("destroy", Gtk.main_quit)
+        self.t = 0.0
+        self.dt = 1.0 / max(8, FPS)
+        GLib.timeout_add(int(1000 / max(8, FPS)), self._tick)
+
+        self.show_all()
+        try:
+            self.get_window().lower()
+        except Exception:
+            pass
+
+    # ---- asset builders -----------------------------------------------------
+    def _load_base(self):
+        try:
+            img = cairo.ImageSurface.create_from_png(BASE_IMAGE)
+        except Exception:
+            return None
+        iw, ih = img.get_width(), img.get_height()
+        scale = max(self.W / iw, self.H / ih)
+        surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, self.W, self.H)
+        cr = cairo.Context(surf)
+        cr.translate((self.W - iw * scale) / 2, (self.H - ih * scale) / 2)
+        cr.scale(scale, scale)
+        cr.set_source_surface(img, 0, 0)
+        cr.get_source().set_filter(cairo.FILTER_BILINEAR)
+        cr.paint()
+        return surf
+
+    def _build_nebulae(self):
+        cache = []
+        for rgb, rfrac, _, _, _, _ in NEBULAE:
+            R = int(min(self.W, self.H) * rfrac)
+            R = max(R, 8)
+            size = R * 2
+            surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, size, size)
+            cr = cairo.Context(surf)
+            grad = cairo.RadialGradient(R, R, 0, R, R, R)
+            grad.add_color_stop_rgba(0.0, rgb[0], rgb[1], rgb[2], 1.0)
+            grad.add_color_stop_rgba(0.55, rgb[0], rgb[1], rgb[2], 0.35)
+            grad.add_color_stop_rgba(1.0, rgb[0], rgb[1], rgb[2], 0.0)
+            cr.set_source(grad)
+            cr.arc(R, R, R, 0, math.tau)
+            cr.fill()
+            cache.append((surf, R))
+        return cache
+
+    def _build_star_sprite(self):
+        size = 16
+        surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, size, size)
+        cr = cairo.Context(surf)
+        c = size / 2
+        grad = cairo.RadialGradient(c, c, 0, c, c, c)
+        grad.add_color_stop_rgba(0.0, 1, 1, 1, 1.0)
+        grad.add_color_stop_rgba(0.35, 0.85, 0.95, 1.0, 0.8)
+        grad.add_color_stop_rgba(1.0, 0.5, 0.8, 1.0, 0.0)
+        cr.set_source(grad)
+        cr.arc(c, c, c, 0, math.tau)
+        cr.fill()
+        return surf
+
+    # ---- loop ---------------------------------------------------------------
+    def _tick(self):
+        self.t += self.dt
+        for s in self.stars:
+            s.y -= s.spd * self.dt
+            s.x += (s.spd * 0.18) * self.dt   # slight diagonal drift
+            if s.y < -4 or s.x > self.W + 4:
+                s.reset(self.W, self.H, False)
+        self.queue_draw()
+        return True
+
+    def on_draw(self, _widget, cr):
+        W, H, t = self.W, self.H, self.t
+        # 1) galaxy base (or deep-space gradient fallback)
+        if self.base_surface is not None:
+            cr.set_source_surface(self.base_surface, 0, 0)
+            cr.paint()
+        else:
+            g = cairo.LinearGradient(0, 0, 0, H)
+            g.add_color_stop_rgb(0.0, 0.04, 0.06, 0.13)
+            g.add_color_stop_rgb(1.0, 0.02, 0.03, 0.07)
+            cr.set_source(g)
+            cr.paint()
+
+        # 2) drifting nebula glow (SCREEN = additive-ish lightening)
+        cr.set_operator(cairo.OPERATOR_SCREEN)
+        for idx, (rgb, rfrac, px, py, spd, amax) in enumerate(NEBULAE):
+            surf, R = self.nebula_cache[idx]
+            cx = W * (0.5 + 0.28 * math.sin(t * spd * 6.283 + px))
+            cy = H * (0.5 + 0.22 * math.cos(t * spd * 6.283 + py))
+            alpha = amax * (0.75 + 0.25 * math.sin(t * 0.6 + idx))
+            cr.set_source_surface(surf, cx - R, cy - R)
+            cr.paint_with_alpha(max(0.0, alpha))
+
+        # 3) flying stars (ADD = bright sparkle)
+        cr.set_operator(cairo.OPERATOR_ADD)
+        sprite = self.star_sprite
+        ss = sprite.get_width()
+        for s in self.stars:
+            tw = s.base * (0.55 + 0.45 * math.sin(t * s.tws + s.tw))
+            if tw <= 0.02:
+                continue
+            scale = (s.r * 2.2) / ss
+            cr.save()
+            cr.translate(s.x, s.y)
+            cr.scale(scale, scale)
+            cr.set_source_surface(sprite, -ss / 2, -ss / 2)
+            cr.paint_with_alpha(min(1.0, tw))
+            cr.restore()
+
+        cr.set_operator(cairo.OPERATOR_OVER)
+        return False
+
+
+def main():
+    _stop_others()
+    signal.signal(signal.SIGINT, lambda *_: Gtk.main_quit())
+    signal.signal(signal.SIGTERM, lambda *_: Gtk.main_quit())
+    try:
+        Wallpaper()
+        Gtk.main()
+    except Exception as e:
+        sys.stderr.write("hopeup-live-wallpaper: %s\n" % e)
+        sys.exit(0)
+
+
+if __name__ == "__main__":
+    main()
