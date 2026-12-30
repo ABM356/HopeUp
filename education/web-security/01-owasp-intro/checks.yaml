@@ -1,0 +1,5 @@
+module: web-security/01-owasp-intro
+checks:
+  - id: notes
+    description: At least one OWASP finding written up
+    test: "grep -riq 'OWASP\\|SQLi\\|XSS' $HOME/workspace 2>/dev/null"

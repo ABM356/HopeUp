@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Runs the `test:` lines in a module's checks.yaml and prints progress.
+# Usage: hopeup-learn-check <track/module>   |   hopeup-learn-check --all
+set -euo pipefail
+ROOT="${HOPEUP_ROOT:-/opt/hopeup}"
+C_P='\033[38;2;0;229;160m'; C_R='\033[38;2;255;93;93m'; C_0='\033[0m'
+
+run_module(){
+  local yaml="$1" mod total=0 pass=0
+  mod=$(grep -m1 '^module:' "$yaml" | sed 's/module:[[:space:]]*//')
+  echo "• $mod"
+  # Extract each test: command and run it.
+  while IFS= read -r t; do
+    total=$((total+1))
+    if bash -c "$t" >/dev/null 2>&1; then
+      printf "    ${C_P}✓${C_0} %s\n" "$(echo "$t" | cut -c1-60)"; pass=$((pass+1))
+    else
+      printf "    ${C_R}✗${C_0} %s\n" "$(echo "$t" | cut -c1-60)"
+    fi
+  done < <(grep -E '^\s*test:' "$yaml" | sed -E 's/^\s*test:\s*"?//; s/"\s*$//')
+  echo "    → $pass/$total"
+}
+
+if [ "${1:-}" = "--all" ]; then
+  find "$ROOT/education" -name checks.yaml | sort | while read -r y; do run_module "$y"; done
+else
+  y="$ROOT/education/${1:?track/module}/checks.yaml"
+  [ -f "$y" ] || { echo "No checks for $1"; exit 1; }
+  run_module "$y"
+fi

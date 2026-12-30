@@ -34,6 +34,27 @@ cp "$REPO/config/zshrc"    "$INC/etc/skel/.zshrc"
 cp "$REPO/config/p10k.zsh" "$INC/etc/skel/.p10k.zsh"
 cp "$REPO/config/motd"     "$INC/etc/motd"
 
+# 3b. Desktop theming (wallpaper + autostart theme applier) — must be injected
+#     BEFORE the build, since includes.chroot is consumed during it.
+mkdir -p "$INC/usr/share/backgrounds/hopeup" "$INC/opt/hopeup/branding" "$INC/etc/skel/.config/autostart"
+cp "$REPO/config/desktop/wallpaper.svg"  "$INC/usr/share/backgrounds/hopeup/wallpaper.svg"
+cp "$REPO/config/desktop/wallpaper.svg"  "$INC/opt/hopeup/branding/wallpaper.svg"
+cp "$REPO/config/desktop/apply-theme.sh" "$INC/opt/hopeup/branding/apply-theme.sh"
+cat > "$INC/etc/skel/.config/autostart/hopeup-theme.desktop" <<'DESK'
+[Desktop Entry]
+Type=Application
+Name=HOPEUP theme
+Exec=/opt/hopeup/branding/apply-theme.sh
+X-GNOME-Autostart-enabled=true
+DESK
+
+# Also ship the CLI, courses, engagements and AI prompts into the live system.
+mkdir -p "$INC/usr/local/bin" "$INC/opt/hopeup"
+cp "$REPO/bin/hopeup" "$REPO/bin/hopeup-learn-check" "$INC/usr/local/bin/"
+chmod +x "$INC/usr/local/bin/hopeup" "$INC/usr/local/bin/hopeup-learn-check"
+cp -r "$REPO/education" "$REPO/engagements" "$REPO/ai" "$REPO/packages" "$INC/opt/hopeup/"
+echo 'export HOPEUP_ROOT=/opt/hopeup' >> "$INC/etc/skel/.zshrc"
+
 # 4. Build.
 cd "$WORK"
 echo "[*] Running live-build (this takes a while and needs network + disk)..."

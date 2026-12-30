@@ -25,7 +25,8 @@ case "${1:-}" in
     case "${2:-status}" in
       list)   find "$ROOT/education" -name README.md | sed "s|$ROOT/education/||;s|/README.md||" | grep / | sort ;;
       open)   less "$ROOT/education/${3:?track/module}/lab.md" ;;
-      status) echo "Progress tracking: run checks per module (see checks.yaml). Full tracker lands in v0.3." ;;
+      check)  exec hopeup-learn-check "${3:---all}" ;;
+      status) echo "Run: hopeup learn check <track/module>  (or --all)" ;;
     esac ;;
   cheat)
     t="${2:-}"; f="$ROOT/education/cheatsheets/${t}.md"

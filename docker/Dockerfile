@@ -48,8 +48,9 @@ COPY branding/           /opt/hopeup/branding/
 COPY education/          /opt/hopeup/education/
 COPY engagements/        /opt/hopeup/engagements/
 COPY ai/                 /opt/hopeup/ai/
-COPY bin/hopeup          /usr/local/bin/hopeup
-RUN chmod +x /usr/local/bin/hopeup && \
+COPY bin/hopeup              /usr/local/bin/hopeup
+COPY bin/hopeup-learn-check  /usr/local/bin/hopeup-learn-check
+RUN chmod +x /usr/local/bin/hopeup /usr/local/bin/hopeup-learn-check && \
     echo 'export HOPEUP_ROOT=/opt/hopeup' >> /home/operator/.zshrc && \
     chown -R operator:operator /home/operator
 
