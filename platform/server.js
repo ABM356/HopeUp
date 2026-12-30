@@ -67,6 +67,23 @@ const XP_PER_MODULE = 100;
 function levelFor(xp) { return Math.floor(Math.sqrt(xp / 100)) + 1; }
 
 // ---------- certificates ----------
+function uniqueHandle(base) {
+  let h = String(base).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 24) || 'hunter';
+  const taken = new Set(Object.values(DB.users).map(u => u.handle));
+  if (!taken.has(h)) return h;
+  let i = 2; while (taken.has(h + i)) i++; return h + i;
+}
+function userByHandle(h) { return Object.values(DB.users).find(u => (u.handle || '') === h); }
+function hunterStats(email) {
+  const W = { low: 1, medium: 3, high: 7, critical: 12 };
+  let accepted = 0, earned = 0, rep = 0;
+  for (const s of Object.values(DB.submissions)) {
+    if (s.hunter === email && ['accepted', 'resolved', 'paid'].includes(s.status)) {
+      accepted++; earned += s.reward || 0; rep += (W[s.severity] || 1);
+    }
+  }
+  return { accepted, earned, rep };
+}
 function issueCert(email, trackId) {
   const u = DB.users[email];
   const existing = Object.values(DB.certs).find(c => c.email === email && c.trackId === trackId);
@@ -120,7 +137,7 @@ const server = http.createServer(async (req, res) => {
     if (!name || !email || !password || password.length < 6) return json(res, 400, { error: 'Name, email, and a 6+ char password required.' });
     const key = email.toLowerCase();
     if (DB.users[key]) return json(res, 409, { error: 'An account with that email already exists.' });
-    DB.users[key] = { name, email: key, pw: hashPw(password), progress: [], xp: 0, joined: new Date().toISOString(), plan: 'student' };
+    DB.users[key] = { name, email: key, handle: uniqueHandle(name || key), pw: hashPw(password), progress: [], xp: 0, joined: new Date().toISOString(), plan: 'student' };
     saveDB(DB);
     return json(res, 200, { ok: true }, { 'Set-Cookie': `hopeup=${makeToken(key)}; HttpOnly; Path=/; SameSite=Lax; Max-Age=604800` });
   }
@@ -136,7 +153,8 @@ const server = http.createServer(async (req, res) => {
     const email = userFromReq(req); if (!email) return json(res, 401, { error: 'not logged in' });
     const u = DB.users[email];
     const certs = Object.values(DB.certs).filter(c => c.email === email);
-    return json(res, 200, { name: u.name, email: u.email, xp: u.xp, level: levelFor(u.xp), plan: u.plan, progress: u.progress, certs });
+    if (!u.handle) { u.handle = uniqueHandle(u.name || u.email); saveDB(DB); }
+    return json(res, 200, { name: u.name, email: u.email, handle: u.handle, xp: u.xp, level: levelFor(u.xp), plan: u.plan, progress: u.progress, certs });
   }
   if (p === '/healthz') return json(res, 200, { ok: true, service: 'hopeup-platform', users: Object.keys(DB.users).length });
   if (p === '/api/catalog') return json(res, 200, { tracks: CATALOG });
@@ -303,6 +321,19 @@ const server = http.createServer(async (req, res) => {
     return json(res, 200, { posts: DB.posts.slice(0, 100), discord: DISCORD_URL });
   }
 
+  // ---- public skill profile + embeddable badge (learn + earn, shareable) ----
+  if (p.startsWith('/u/')) {
+    const u = userByHandle(decodeURIComponent(p.split('/')[2] || ''));
+    res.writeHead(u ? 200 : 404, { 'Content-Type': 'text/html' });
+    return res.end(u ? profileHTML(u) : '<h1>Profile not found</h1>');
+  }
+  if (p.startsWith('/badge/')) {
+    const h = decodeURIComponent(p.split('/')[2].replace(/\.svg$/, ''));
+    const u = userByHandle(h);
+    res.writeHead(u ? 200 : 404, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'max-age=300' });
+    return res.end(u ? badgeSVG(u) : '<svg xmlns="http://www.w3.org/2000/svg"/>');
+  }
+
   // ---- certificate render (server-side, printable) ----
   if (p.startsWith('/cert/')) {
     const code = p.split('/')[2].toUpperCase(); const c = DB.certs[code];
@@ -324,6 +355,55 @@ const server = http.createServer(async (req, res) => {
   });
 });
 
+function esc(s) { return String(s || '').replace(/[<>&"]/g, m => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[m])); }
+function badgeSVG(u) {
+  const st = hunterStats(u.email); const lvl = levelFor(u.xp);
+  const label = `HOPEUP · Lv ${lvl} · ${st.rep} rep`;
+  const w = 20 + label.length * 7.3;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="28" role="img">
+  <rect rx="6" width="${w}" height="28" fill="#06101f" stroke="#00E5A0"/>
+  <circle cx="16" cy="14" r="5" fill="#00E5A0"/>
+  <text x="30" y="18" font-family="Verdana,sans-serif" font-size="12" fill="#E6F1FF">${esc(label)}</text></svg>`;
+}
+function profileHTML(u) {
+  const certs = Object.values(DB.certs).filter(c => c.email === u.email);
+  const st = hunterStats(u.email); const lvl = levelFor(u.xp);
+  const badge = `${BASE_URL}/badge/${u.handle}.svg`;
+  const purl = `${BASE_URL}/u/${u.handle}`;
+  const certCards = certs.length ? certs.map(c => `<a class="c" href="/cert/${c.code}" target="_blank"><b>${esc(c.trackTitle)}</b><span>${c.code}</span></a>`).join('') : '<p class="muted">No certificates yet.</p>';
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${esc(u.name)} · HOPEUP profile</title>
+<meta property="og:title" content="${esc(u.name)} — verified on HOPEUP">
+<meta property="og:image" content="${badge}">
+<style>
+  body{margin:0;background:#06101f;color:#E6F1FF;font-family:'Space Grotesk',system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;padding:24px}
+  .card{width:720px;max-width:94vw;background:#0b1b30;border:1px solid #11314a;border-radius:18px;padding:34px;box-shadow:0 30px 80px #0008}
+  .top{display:flex;align-items:center;gap:18px;border-bottom:1px solid #11314a;padding-bottom:20px}
+  .av{width:64px;height:64px;border-radius:50%;background:linear-gradient(135deg,#00E5A0,#1ff0c0);display:grid;place-items:center;color:#06101f;font-size:28px;font-weight:800}
+  h1{margin:0;font-size:26px} .muted{color:#8aa3bd}
+  .stats{display:flex;gap:28px;margin:22px 0}
+  .stat b{display:block;font-size:26px;color:#00E5A0} .stat span{color:#8aa3bd;font-size:13px}
+  .certs{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px}
+  .c{display:flex;justify-content:space-between;background:#06101f;border:1px solid #11314a;border-radius:11px;padding:12px 14px;text-decoration:none;color:#E6F1FF}
+  .c span{color:#8aa3bd;font-family:monospace;font-size:12px}
+  .embed{margin-top:22px;background:#06101f;border:1px solid #11314a;border-radius:11px;padding:12px 14px;font-family:monospace;font-size:12px;color:#8aa3bd;word-break:break-all}
+  .seal{margin-left:auto;background:#13342a;color:#00E5A0;border:1px solid #00E5A0;border-radius:999px;padding:6px 14px;font-weight:700;font-size:13px}
+</style></head><body>
+<div class="card">
+  <div class="top"><div class="av">${esc((u.name||'H')[0].toUpperCase())}</div>
+    <div><h1>${esc(u.name)}</h1><div class="muted">@${esc(u.handle)} · HOPEUP member</div></div>
+    <span class="seal">✓ VERIFIED</span></div>
+  <div class="stats">
+    <div class="stat"><b>Lv ${lvl}</b><span>${u.xp} XP</span></div>
+    <div class="stat"><b>${certs.length}</b><span>certificates</span></div>
+    <div class="stat"><b>${st.rep}</b><span>hunter rep</span></div>
+    <div class="stat"><b>${st.accepted}</b><span>bugs accepted</span></div>
+  </div>
+  <h3>Certificates</h3><div class="certs">${certCards}</div>
+  <img src="${badge}" alt="HOPEUP badge" style="margin-top:22px">
+  <div class="embed">&lt;a href="${purl}"&gt;&lt;img src="${badge}"&gt;&lt;/a&gt;</div>
+</div></body></html>`;
+}
 function certHTML(c) {
   const date = new Date(c.issued).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
   const verify = `${BASE_URL}/verify.html?code=${c.code}`;

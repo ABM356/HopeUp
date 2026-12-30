@@ -60,6 +60,7 @@ async function renderDash() {
   view.appendChild(tpl('dash'));
   document.getElementById('hello').textContent = `Hi, ${me.name.split(' ')[0]} 👋`;
   document.getElementById('planLine').innerHTML = `${me.plan[0].toUpperCase()+me.plan.slice(1)} plan ${me.plan==='student'?'· <a id="upgrade" style="color:var(--p)">Upgrade to Pro</a>':''}`;
+  if(me.handle){const pl=document.getElementById('planLine'); pl.innerHTML+=` · <a href="/u/${me.handle}" target="_blank" style="color:var(--p)">🔗 Public profile</a>`;}
   const up=document.getElementById('upgrade'); if(up) up.onclick=async()=>{const r=await api('/api/checkout',{method:'POST',body:'{}'}); if(r.url) location=r.url; else toast(r.error||'Checkout unavailable');};
   document.getElementById('lvl').textContent = me.level;
   document.getElementById('xp').textContent = me.xp + ' XP';
