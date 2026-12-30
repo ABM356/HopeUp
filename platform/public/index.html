@@ -74,6 +74,11 @@
       <input name="company" placeholder="Company name">
       <textarea name="scope" placeholder="In-scope assets & rules (be specific)" rows="3" required></textarea>
       <div style="display:flex;gap:10px"><input name="rewardMin" type="number" placeholder="Min reward $"><input name="rewardMax" type="number" placeholder="Max reward $"></div>
+      <div style="display:flex;gap:10px;align-items:center">
+        <label style="display:flex;gap:6px;align-items:center;margin:0"><input type="radio" name="visibility" value="public" checked style="width:auto"> 🌐 Public <span class="muted">(any hunter)</span></label>
+        <label style="display:flex;gap:6px;align-items:center;margin:0"><input type="radio" name="visibility" value="private" style="width:auto"> 🔒 Private <span class="muted">(invite only)</span></label>
+      </div>
+      <input name="invited" placeholder="Invite hunters by email (comma-separated) — for private programs" hidden>
       <button class="btn btn--solid" type="submit">Publish program</button>
     </form>
     <h3>Open programs</h3>

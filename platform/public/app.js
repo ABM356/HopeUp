@@ -11,7 +11,7 @@ document.addEventListener('click', e => {
   const n = e.target.closest('[data-nav]'); if (n) { e.preventDefault(); nav(n.dataset.nav); }
 });
 
-async function refreshMe() { try { me = await api('/api/me'); if (me.error) me = null; } catch { me = null; } renderNav(); }
+async function refreshMe() { try { me = await api('/api/me'); if (me.error) me = null; } catch { me = null; } window.ME = me; renderNav(); }
 function renderNav() {
   if (me) navRight.innerHTML = `<button class="btn btn--ghost" data-nav="dash">Dashboard</button><button class="btn btn--ghost" data-nav="hunter">Bug Hunter</button><button class="btn btn--ghost" data-nav="community">Community</button><button class="btn btn--ghost" id="logout">Log out</button>`;
   else navRight.innerHTML = `<button class="btn btn--ghost" data-nav="login">Log in</button><button class="btn btn--solid" data-nav="register">Sign up</button>`;
@@ -117,6 +117,8 @@ async function renderHunter() {
   document.getElementById('discord');
   const pf = document.getElementById('progForm');
   document.getElementById('togglePost').onclick = () => pf.hidden = !pf.hidden;
+  const invField = pf.querySelector('[name=invited]');
+  pf.querySelectorAll('[name=visibility]').forEach(r => r.onchange = () => { invField.hidden = pf.querySelector('[name=visibility]:checked').value !== 'private'; });
   pf.onsubmit = async e => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.target));
     const r = await api('/api/programs', { method:'POST', body: JSON.stringify(f) });
     if (r.ok) { toast('Program published'); pf.reset(); pf.hidden = true; load(); } else toast(r.error); };
@@ -124,9 +126,10 @@ async function renderHunter() {
     const { programs } = await api('/api/programs');
     document.getElementById('programs').innerHTML = programs.length ? programs.map(p => `
       <div class="certcard" style="flex-direction:column;align-items:flex-start;gap:8px">
-        <div><b>${esc(p.title)}</b> <span class="muted">· ${esc(p.company)}</span></div>
+        <div><b>${esc(p.title)}</b> <span class="muted">· ${esc(p.company)}</span> ${p.visibility==='private'?'<span class="badge" style="background:#3a1f2a;color:#ff9db0">🔒 PRIVATE</span>':'<span class="badge" style="background:#13342a;color:var(--p)">🌐 PUBLIC</span>'}</div>
         <div class="muted" style="font-size:13px">${esc(p.scope)}</div>
         <div class="badge">$${p.rewardMin}–$${p.rewardMax}</div>
+        ${p.owner===(window.ME&&window.ME.email)&&p.visibility==='private'?`<form data-inv="${p.id}" style="display:flex;gap:6px;width:100%"><input name="emails" placeholder="Invite hunters (emails)" style="flex:1;padding:8px;border-radius:7px;border:1px solid var(--line);background:var(--card2);color:var(--ink)"><button class="btn btn--ghost">Invite</button></form><div class="muted" style="font-size:12px">Invited: ${(p.invited||[]).join(', ')||'none yet'}</div>`:''}
         <form data-prog="${p.id}" style="width:100%;display:grid;gap:8px;margin-top:6px">
           <input name="title" placeholder="Vulnerability title" required style="padding:9px;border-radius:8px;border:1px solid var(--line);background:var(--card2);color:var(--ink)">
           <div style="display:flex;gap:8px">
@@ -136,6 +139,11 @@ async function renderHunter() {
           <button class="btn btn--solid">Submit report</button>
         </form>
       </div>`).join('') : '<p class="muted">No open programs yet. Companies can post one above.</p>';
+    document.querySelectorAll('[data-inv]').forEach(fm => fm.onsubmit = async e => {
+      e.preventDefault(); const emails = e.target.emails.value;
+      const r = await api('/api/invite', { method:'POST', body: JSON.stringify({ programId: fm.dataset.inv, emails }) });
+      if (r.ok) { toast('Invited'); load(); } else toast(r.error);
+    });
     document.querySelectorAll('[data-prog]').forEach(fm => fm.onsubmit = async e => {
       e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); f.programId = fm.dataset.prog;
       const r = await api('/api/submit', { method:'POST', body: JSON.stringify(f) });

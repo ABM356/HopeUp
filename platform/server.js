@@ -186,18 +186,34 @@ const server = http.createServer(async (req, res) => {
       const email = userFromReq(req); if (!email) return json(res, 401, { error: 'not logged in' });
       const b = await body(req);
       if (!b.title || !b.scope) return json(res, 400, { error: 'title and scope required' });
+      const visibility = b.visibility === 'private' ? 'private' : 'public';
+      const invited = (b.invited || '').split(/[\s,;]+/).map(x => x.trim().toLowerCase()).filter(Boolean);
       const prog = { id: id('PRG'), owner: email, company: b.company || DB.users[email].name,
         title: b.title, scope: b.scope, rewardMin: +b.rewardMin || 0, rewardMax: +b.rewardMax || 0,
-        status: 'open', created: new Date().toISOString() };
+        visibility, invited, status: 'open', created: new Date().toISOString() };
       DB.programs[prog.id] = prog; saveDB(DB);
       return json(res, 200, { ok: true, program: prog });
     }
-    return json(res, 200, { programs: Object.values(DB.programs).filter(p => p.status === 'open') });
+    // list: public programs + private ones you own or are invited to
+    const email = userFromReq(req);
+    const visible = Object.values(DB.programs).filter(p => p.status === 'open' &&
+      (p.visibility !== 'private' || (email && (p.owner === email || (p.invited || []).includes(email)))));
+    return json(res, 200, { programs: visible });
+  }
+  if (p === '/api/invite' && req.method === 'POST') {   // owner invites hunters to a private program
+    const email = userFromReq(req); if (!email) return json(res, 401, { error: 'not logged in' });
+    const b = await body(req); const prog = DB.programs[b.programId];
+    if (!prog || prog.owner !== email) return json(res, 403, { error: 'not your program' });
+    const add = (b.emails || '').split(/[\s,;]+/).map(x => x.trim().toLowerCase()).filter(Boolean);
+    prog.invited = Array.from(new Set([...(prog.invited || []), ...add])); saveDB(DB);
+    return json(res, 200, { ok: true, invited: prog.invited });
   }
   if (p === '/api/submit' && req.method === 'POST') {
     const email = userFromReq(req); if (!email) return json(res, 401, { error: 'not logged in' });
     const b = await body(req);
     const prog = DB.programs[b.programId]; if (!prog) return json(res, 400, { error: 'unknown program' });
+    if (prog.visibility === 'private' && prog.owner !== email && !(prog.invited || []).includes(email))
+      return json(res, 403, { error: 'this is a private program — you are not invited' });
     if (!b.title || !b.writeup) return json(res, 400, { error: 'title and writeup required' });
     const sub = { id: id('SUB'), programId: prog.id, programTitle: prog.title, hunter: email,
       title: b.title, severity: b.severity || 'medium', writeup: b.writeup,
