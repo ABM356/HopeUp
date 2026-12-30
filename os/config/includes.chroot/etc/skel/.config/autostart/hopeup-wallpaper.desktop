@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=HOPEUP Wallpaper
+Exec=/usr/local/bin/hopeup-set-wallpaper
+X-GNOME-Autostart-enabled=true
+NoDisplay=true

@@ -79,6 +79,13 @@ install -D -m755 "${HERE}/../bin/hopeup"          config/includes.chroot/usr/loc
 cp -r "${HERE}/../education"                       config/includes.chroot/opt/hopeup 2>/dev/null || true
 install -D -m644 "${HERE}/branding/motd"          config/includes.chroot/etc/motd
 
+# HOPEUP visual branding (wallpaper, login background, boot/emblem, logo)
+install -D -m644 "${HERE}/branding/wallpaper.png" config/includes.chroot/usr/share/backgrounds/hopeup/wallpaper.png
+install -D -m644 "${HERE}/branding/login-bg.png"  config/includes.chroot/usr/share/backgrounds/hopeup/login-bg.png
+install -D -m644 "${HERE}/branding/grub-bg.png"   config/includes.chroot/usr/share/backgrounds/hopeup/grub-bg.png
+install -D -m644 "${HERE}/branding/logo.png"      config/includes.chroot/usr/share/hopeup/logo.png
+install -D -m644 "${HERE}/branding/logo-256.png"  config/includes.chroot/usr/share/hopeup/logo-256.png
+
 # pass the chosen AI model into the build-time bake hook
 mkdir -p config/includes.chroot/etc/hopeup
 echo "HOPEUP_AI_MODEL=${HOPEUP_AI_MODEL}" > config/includes.chroot/etc/hopeup/ai.env

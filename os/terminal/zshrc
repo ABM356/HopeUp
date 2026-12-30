@@ -23,5 +23,13 @@ alias sheet='hopeup sheet'          # hopeup sheet exploitation
 alias ai='hopeup-ai'                # ai "how do I kerberoast?"
 alias hack='tmux new -s hack \; split-window -h \; split-window -v \; select-pane -t 0'  # split dashboard
 
-# scope reminder on each shell (authorized testing only)
-echo "\e[38;5;49m⚡ HOPEUP OS\e[0m — authorized testing only. Set your target:  \e[2mexport TARGET=...\e[0m"
+# HOPEUP welcome — galaxy banner + quick commands on each interactive shell
+if [[ -o interactive && -z "$HOPEUP_WELCOMED" ]]; then
+  export HOPEUP_WELCOMED=1
+  if command -v fastfetch >/dev/null; then fastfetch 2>/dev/null; fi
+  print -P "%F{51}⚡ HOPEUP OS%f  %F{244}· authorized testing only ·%f"
+  print -P "  %F{51}sheet%f %F{244}<topic>%f   learn a technique      %F{244}(e.g. sheet exploitation)%f"
+  print -P "  %F{51}ai%f %F{244}\"question\"%f   ask the offline tutor   %F{244}(e.g. ai \"scope a pentest\")%f"
+  print -P "  %F{51}hack%f            split-pane work dashboard"
+  print -P "  %F{244}set your scope:%f  %F{250}export TARGET=you-are-authorized-for%f"
+fi

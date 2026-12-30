@@ -1,0 +1,14 @@
+#!/bin/sh
+WP=/usr/share/backgrounds/hopeup/wallpaper.png
+[ -f "$WP" ] || exit 0
+for i in 1 2 3 4 5 6; do xfconf-query -c xfce4-desktop -l >/dev/null 2>&1 && break; sleep 1; done
+props=$(xfconf-query -c xfce4-desktop -l 2>/dev/null | grep -E 'last-image$')
+if [ -z "$props" ]; then
+  xfconf-query -c xfce4-desktop -p /backdrop/screen0/monitor0/workspace0/last-image -n -t string -s "$WP" 2>/dev/null || true
+else
+  for p in $props; do xfconf-query -c xfce4-desktop -p "$p" -s "$WP" 2>/dev/null || true; done
+fi
+for p in $(xfconf-query -c xfce4-desktop -l 2>/dev/null | grep -E 'image-style$'); do
+  xfconf-query -c xfce4-desktop -p "$p" -s 5 2>/dev/null || true
+done
+exit 0

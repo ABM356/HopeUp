@@ -1,0 +1,33 @@
+#!/bin/sh
+# HOPEUP OS branding — applied inside the chroot at build time.
+set -e
+
+# Make zsh the default shell for newly created users (the live user included).
+if command -v zsh >/dev/null 2>&1; then
+  ZSH="$(command -v zsh)"
+  sed -i "s|^DSHELL=.*|DSHELL=${ZSH}|" /etc/adduser.conf 2>/dev/null || true
+  useradd -D -s "${ZSH}" 2>/dev/null || true
+  # if the Kali live user already exists in the image, switch it too
+  for u in kali user hopeup; do
+    id "$u" >/dev/null 2>&1 && chsh -s "${ZSH}" "$u" 2>/dev/null || true
+  done
+fi
+
+# hosts entry so sudo/hostname resolve cleanly
+if ! grep -q 'hopeup' /etc/hosts 2>/dev/null; then
+  echo '127.0.1.1   hopeup' >> /etc/hosts
+fi
+
+# GRUB background for the INSTALLED system (live boot menu is untouched/safe).
+if [ -f /usr/share/backgrounds/hopeup/grub-bg.png ] && [ -f /etc/default/grub ]; then
+  if ! grep -q 'GRUB_BACKGROUND' /etc/default/grub; then
+    echo 'GRUB_BACKGROUND="/usr/share/backgrounds/hopeup/grub-bg.png"' >> /etc/default/grub
+  fi
+fi
+
+# Refresh caches so new fonts/icons/wallpaper are picked up.
+command -v fc-cache >/dev/null 2>&1 && fc-cache -f >/dev/null 2>&1 || true
+command -v gtk-update-icon-cache >/dev/null 2>&1 && \
+  gtk-update-icon-cache -f /usr/share/icons/hicolor >/dev/null 2>&1 || true
+
+echo "HOPEUP branding applied."
