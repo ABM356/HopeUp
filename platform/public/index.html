@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HOPEUP Academy — learn security, earn certificates</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="nav"><div class="wrap nav__inner">
+  <a class="brand" href="#" data-nav="home"><span>▲</span>HOPEUP <em>Academy</em></a>
+  <div class="nav__right" id="navRight"></div>
+</div></header>
+
+<main id="view" class="wrap"></main>
+
+<footer class="foot"><div class="wrap">HOPEUP Academy · learn by doing · authorized testing only · <a href="https://github.com/ABM356/HopeUp">source</a></div></footer>
+
+<template id="tpl-home">
+  <section class="hero">
+    <span class="pill">Learn · Practice · Earn</span>
+    <h1>Become a security professional<br><span class="grad">by doing the work.</span></h1>
+    <p class="lede">Hands-on tracks with real labs, auto-graded progress, XP and levels, and verifiable certificates employers can check. Free to start.</p>
+    <div class="row"><button class="btn btn--solid btn--lg" data-nav="register">Create free account</button>
+    <button class="btn btn--ghost btn--lg" data-nav="login">Log in</button></div>
+  </section>
+  <section class="tracks" id="homeTracks"></section>
+</template>
+
+<template id="tpl-auth">
+  <section class="auth">
+    <h2 id="authTitle">Welcome back</h2>
+    <form id="authForm" class="card">
+      <label id="nameRow" hidden>Full name<input name="name" autocomplete="name"></label>
+      <label>Email<input name="email" type="email" autocomplete="email" required></label>
+      <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+      <button class="btn btn--solid" type="submit" id="authBtn">Continue</button>
+      <p class="err" id="authErr"></p>
+    </form>
+    <p class="muted" id="authSwitch"></p>
+  </section>
+</template>
+
+<template id="tpl-dash">
+  <section class="dash">
+    <div class="dash__head card">
+      <div><h2 id="hello"></h2><p class="muted" id="planLine"></p></div>
+      <div class="lvl"><div class="lvl__num" id="lvl">1</div><div><b id="xp">0 XP</b><div class="bar"><span id="xpbar"></span></div></div></div>
+    </div>
+    <h3>Your certificates</h3>
+    <div id="certs" class="certs"><p class="muted">Complete a full track to earn your first certificate.</p></div>
+    <h3>Tracks</h3>
+    <div class="tracks" id="dashTracks"></div>
+  </section>
+</template>
+
+<template id="tpl-track">
+  <section>
+    <button class="back" data-nav="dash">← Dashboard</button>
+    <h2 id="trackTitle"></h2>
+    <div class="progwrap"><div class="bar big"><span id="trackbar"></span></div><span id="trackpct" class="muted"></span></div>
+    <div id="modules" class="modules"></div>
+  </section>
+</template>
+
+<script src="app.js"></script>
+</body>
+</html>

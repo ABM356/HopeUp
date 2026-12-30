@@ -3,3 +3,6 @@ docker/workspace/
 iso/live-build/
 *.iso
 *.log
+
+# platform runtime data
+platform/data/

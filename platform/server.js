@@ -1,0 +1,187 @@
+/* HOPEUP Learn-to-Earn platform — self-contained Node server (built-ins only).
+ * Accounts, course catalog (from ../education), progress, XP, and verifiable
+ * certificates. JSON file persistence. For production: swap the store for a real
+ * DB, put it behind HTTPS, and add rate-limiting/CSRF (notes in README).
+ *
+ * Run:  node server.js        (http://localhost:8090)
+ */
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+
+const PORT = process.env.PORT || 8090;
+const ROOT = __dirname;
+const PUB = path.join(ROOT, 'public');
+const EDU = path.join(ROOT, '..', 'education');
+const DB_FILE = path.join(ROOT, 'data', 'db.json');
+const SECRET = process.env.HOPEUP_SECRET || 'change-me-in-production';
+const BASE_URL = process.env.BASE_URL || `http://localhost:${PORT}`;
+
+// ---------- tiny JSON store ----------
+function loadDB() { try { return JSON.parse(fs.readFileSync(DB_FILE, 'utf8')); } catch { return { users: {}, certs: {} }; } }
+function saveDB(db) { fs.mkdirSync(path.dirname(DB_FILE), { recursive: true }); fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2)); }
+let DB = loadDB();
+
+// ---------- auth helpers ----------
+function hashPw(pw, salt = crypto.randomBytes(16).toString('hex')) {
+  const h = crypto.scryptSync(pw, salt, 64).toString('hex'); return `${salt}:${h}`;
+}
+function checkPw(pw, stored) { const [salt, h] = stored.split(':'); return crypto.timingSafeEqual(Buffer.from(h), Buffer.from(crypto.scryptSync(pw, salt, 64).toString('hex'))); }
+function sign(data) { return crypto.createHmac('sha256', SECRET).update(data).digest('hex'); }
+function makeToken(email) { const body = Buffer.from(JSON.stringify({ email, t: Date.now() })).toString('base64url'); return `${body}.${sign(body)}`; }
+function readToken(tok) { if (!tok) return null; const [body, sig] = tok.split('.'); if (!body || sig !== sign(body)) return null; try { return JSON.parse(Buffer.from(body, 'base64url').toString()); } catch { return null; } }
+function userFromReq(req) { const c = (req.headers.cookie || '').split(';').map(s => s.trim()).find(s => s.startsWith('hopeup=')); const t = readToken(c && c.slice(7)); return t && DB.users[t.email] ? t.email : null; }
+
+// ---------- course catalog from ../education ----------
+function readTitle(dir) {
+  try { const r = fs.readFileSync(path.join(dir, 'README.md'), 'utf8'); const m = r.match(/^#\s*(.+)/m); return m ? m[1].replace(/^Track\s*[—-]\s*/i, '').replace(/^Module \d+\s*[—-]\s*/i, '').trim() : path.basename(dir); } catch { return path.basename(dir); }
+}
+function catalog() {
+  const tracks = [];
+  let dirs = []; try { dirs = fs.readdirSync(EDU, { withFileTypes: true }).filter(d => d.isDirectory()); } catch {}
+  for (const d of dirs) {
+    if (d.name === 'cheatsheets') continue;
+    const tdir = path.join(EDU, d.name);
+    const mods = fs.readdirSync(tdir, { withFileTypes: true }).filter(x => x.isDirectory())
+      .map(x => ({ id: `${d.name}/${x.name}`, title: readTitle(path.join(tdir, x.name)) }));
+    tracks.push({ id: d.name, title: readTitle(tdir), modules: mods });
+  }
+  return tracks.filter(t => t.modules.length);
+}
+let CATALOG = catalog();
+
+// ---------- XP / level ----------
+const XP_PER_MODULE = 100;
+function levelFor(xp) { return Math.floor(Math.sqrt(xp / 100)) + 1; }
+
+// ---------- certificates ----------
+function issueCert(email, trackId) {
+  const u = DB.users[email];
+  const existing = Object.values(DB.certs).find(c => c.email === email && c.trackId === trackId);
+  if (existing) return existing;
+  const code = 'HU-' + crypto.randomBytes(5).toString('hex').toUpperCase();
+  const track = CATALOG.find(t => t.id === trackId);
+  const cert = { code, email, name: u.name, trackId, trackTitle: track ? track.title : trackId, issued: new Date().toISOString() };
+  DB.certs[code] = cert; saveDB(DB); return cert;
+}
+function maybeCert(email, trackId) {
+  const u = DB.users[email]; const track = CATALOG.find(t => t.id === trackId); if (!track) return null;
+  const done = track.modules.every(m => u.progress.includes(m.id));
+  return done ? issueCert(email, trackId) : null;
+}
+
+// ---------- http helpers ----------
+function json(res, code, obj, extra = {}) { res.writeHead(code, { 'Content-Type': 'application/json', ...extra }); res.end(JSON.stringify(obj)); }
+function body(req) { return new Promise(r => { let b = ''; req.on('data', c => { b += c; if (b.length > 1e5) req.destroy(); }); req.on('end', () => { try { r(JSON.parse(b || '{}')); } catch { r({}); } }); }); }
+const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png' };
+
+// ---------- server ----------
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, BASE_URL);
+  const p = url.pathname;
+
+  // ---- API ----
+  if (p === '/api/register' && req.method === 'POST') {
+    const { name, email, password } = await body(req);
+    if (!name || !email || !password || password.length < 6) return json(res, 400, { error: 'Name, email, and a 6+ char password required.' });
+    const key = email.toLowerCase();
+    if (DB.users[key]) return json(res, 409, { error: 'An account with that email already exists.' });
+    DB.users[key] = { name, email: key, pw: hashPw(password), progress: [], xp: 0, joined: new Date().toISOString(), plan: 'student' };
+    saveDB(DB);
+    return json(res, 200, { ok: true }, { 'Set-Cookie': `hopeup=${makeToken(key)}; HttpOnly; Path=/; SameSite=Lax; Max-Age=604800` });
+  }
+  if (p === '/api/login' && req.method === 'POST') {
+    const { email, password } = await body(req); const key = (email || '').toLowerCase();
+    const u = DB.users[key];
+    if (!u || !checkPw(password, u.pw)) return json(res, 401, { error: 'Invalid email or password.' });
+    return json(res, 200, { ok: true }, { 'Set-Cookie': `hopeup=${makeToken(key)}; HttpOnly; Path=/; SameSite=Lax; Max-Age=604800` });
+  }
+  if (p === '/api/logout') { return json(res, 200, { ok: true }, { 'Set-Cookie': 'hopeup=; HttpOnly; Path=/; Max-Age=0' }); }
+
+  if (p === '/api/me') {
+    const email = userFromReq(req); if (!email) return json(res, 401, { error: 'not logged in' });
+    const u = DB.users[email];
+    const certs = Object.values(DB.certs).filter(c => c.email === email);
+    return json(res, 200, { name: u.name, email: u.email, xp: u.xp, level: levelFor(u.xp), plan: u.plan, progress: u.progress, certs });
+  }
+  if (p === '/api/catalog') return json(res, 200, { tracks: CATALOG });
+
+  if (p === '/api/complete' && req.method === 'POST') {
+    const email = userFromReq(req); if (!email) return json(res, 401, { error: 'not logged in' });
+    const { moduleId } = await body(req); const u = DB.users[email];
+    const valid = CATALOG.some(t => t.modules.some(m => m.id === moduleId));
+    if (!valid) return json(res, 400, { error: 'unknown module' });
+    if (!u.progress.includes(moduleId)) { u.progress.push(moduleId); u.xp += XP_PER_MODULE; saveDB(DB); }
+    const trackId = moduleId.split('/')[0];
+    const cert = maybeCert(email, trackId);
+    return json(res, 200, { ok: true, xp: u.xp, level: levelFor(u.xp), cert });
+  }
+
+  if (p === '/api/verify') {
+    const code = (url.searchParams.get('code') || '').toUpperCase();
+    const c = DB.certs[code];
+    return json(res, 200, c ? { valid: true, name: c.name, track: c.trackTitle, issued: c.issued, code } : { valid: false });
+  }
+
+  // ---- certificate render (server-side, printable) ----
+  if (p.startsWith('/cert/')) {
+    const code = p.split('/')[2].toUpperCase(); const c = DB.certs[code];
+    res.writeHead(c ? 200 : 404, { 'Content-Type': 'text/html' });
+    return res.end(c ? certHTML(c) : '<h1>Certificate not found</h1>');
+  }
+
+  // ---- static ----
+  let f = p === '/' ? '/index.html' : p;
+  const file = path.join(PUB, path.normalize(f));
+  if (!file.startsWith(PUB)) { res.writeHead(403); return res.end('forbidden'); }
+  fs.readFile(file, (err, buf) => {
+    if (err) { // SPA fallback
+      fs.readFile(path.join(PUB, 'index.html'), (e2, idx) => { if (e2) { res.writeHead(404); res.end('not found'); } else { res.writeHead(200, { 'Content-Type': 'text/html' }); res.end(idx); } });
+      return;
+    }
+    res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream' });
+    res.end(buf);
+  });
+});
+
+function certHTML(c) {
+  const date = new Date(c.issued).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+  const verify = `${BASE_URL}/verify.html?code=${c.code}`;
+  return `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>HOPEUP Certificate — ${c.name}</title>
+<style>
+  @page{size:landscape}
+  body{margin:0;background:#06101f;font-family:'Space Grotesk',Georgia,serif;color:#E6F1FF;display:grid;place-items:center;min-height:100vh}
+  .cert{width:1000px;max-width:94vw;aspect-ratio:1.414/1;background:
+    radial-gradient(700px 300px at 50% 0,rgba(0,229,160,.1),transparent),
+    linear-gradient(160deg,#0a1a2f,#06101f);border:2px solid rgba(0,229,160,.4);
+    border-radius:14px;padding:56px 64px;box-sizing:border-box;position:relative;box-shadow:0 30px 90px rgba(0,0,0,.6)}
+  .cert::before{content:"";position:absolute;inset:14px;border:1px solid rgba(255,255,255,.1);border-radius:8px;pointer-events:none}
+  .top{display:flex;justify-content:space-between;align-items:center}
+  .brand{font-weight:800;font-size:30px;letter-spacing:3px;color:#00E5A0}.brand span{color:#7af}
+  .seal{width:72px;height:72px;border-radius:50%;background:conic-gradient(#00E5A0,#1ff0c0,#7af,#00E5A0);display:grid;place-items:center;color:#042;font-weight:800;font-size:12px;text-align:center}
+  h1{font-size:22px;letter-spacing:6px;color:#8aa3bd;font-weight:500;margin:46px 0 6px;text-transform:uppercase}
+  .name{font-size:54px;font-weight:700;margin:10px 0;color:#fff}
+  .for{color:#8aa3bd;margin:18px 0 4px}
+  .track{font-size:26px;color:#00E5A0;font-weight:600}
+  .foot{position:absolute;bottom:52px;left:64px;right:64px;display:flex;justify-content:space-between;align-items:flex-end;font-size:13px;color:#8aa3bd}
+  .code{font-family:'JetBrains Mono',monospace;color:#7af}
+  .sig{border-top:1px solid #ffffff33;padding-top:6px;min-width:220px;text-align:center}
+</style></head><body>
+  <div class="cert">
+    <div class="top"><div class="brand">▲ HOPEUP<span></span></div><div class="seal">VERIFIED</div></div>
+    <h1>Certificate of Completion</h1>
+    <div class="for">This certifies that</div>
+    <div class="name">${esc(c.name)}</div>
+    <div class="for">has successfully completed the track</div>
+    <div class="track">${esc(c.trackTitle)}</div>
+    <div class="foot">
+      <div>Issued ${date}<br><span class="code">${c.code}</span><br>Verify: ${verify}</div>
+      <div class="sig">HOPEUP Security &amp; Learning OS</div>
+    </div>
+  </div>
+</body></html>`;
+}
+function esc(s) { return (s || '').replace(/[<>&]/g, m => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[m])); }
+
+server.listen(PORT, () => console.log(`HOPEUP Learn-to-Earn on ${BASE_URL}  (${CATALOG.length} tracks)`));

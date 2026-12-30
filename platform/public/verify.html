@@ -1,0 +1,25 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Verify a HOPEUP certificate</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&family=Inter&family=JetBrains+Mono&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css"></head><body>
+<header class="nav"><div class="wrap nav__inner"><a class="brand" href="/"><span>▲</span>HOPEUP <em>verify</em></a></div></header>
+<main class="wrap" style="max-width:520px">
+  <h2 style="margin:10px 0 16px">Verify a certificate</h2>
+  <form id="vf" class="card" style="display:flex;gap:10px">
+    <input id="code" placeholder="HU-XXXXXXXXXX" style="flex:1;padding:12px;border-radius:9px;border:1px solid var(--line);background:var(--card2);color:var(--ink);font-family:'JetBrains Mono'">
+    <button class="btn btn--solid">Verify</button>
+  </form>
+  <div id="res" style="margin-top:18px"></div>
+</main>
+<script>
+const q=new URLSearchParams(location.search).get('code'); if(q){document.getElementById('code').value=q;}
+async function check(){const c=document.getElementById('code').value.trim().toUpperCase();if(!c)return;
+  const r=await fetch('/api/verify?code='+encodeURIComponent(c)).then(x=>x.json());
+  document.getElementById('res').innerHTML = r.valid
+    ? `<div class="card" style="border-color:rgba(0,229,160,.4)"><b style="color:var(--p);font-size:18px">✓ Valid certificate</b>
+       <p style="margin-top:8px"><b>${r.name}</b> completed <b>${r.track}</b></p>
+       <p class="muted">Issued ${new Date(r.issued).toLocaleDateString()} · ${r.code}</p></div>`
+    : `<div class="card" style="border-color:rgba(255,93,93,.4)"><b style="color:#ff5d5d">✗ No certificate found for that code</b></div>`;
+}
+document.getElementById('vf').onsubmit=e=>{e.preventDefault();check()}; if(q)check();
+</script></body></html>
