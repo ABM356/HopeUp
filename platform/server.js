@@ -73,9 +73,18 @@ async function flushDB() {
 let DB = {};
 function ensureCollections() {
   for (const k of ['users', 'certs', 'programs', 'submissions']) if (!DB[k]) DB[k] = {};
-  for (const k of ['posts', 'sessions']) if (!Array.isArray(DB[k])) DB[k] = [];
+  for (const k of ['posts', 'sessions', 'media', 'events']) if (!Array.isArray(DB[k])) DB[k] = [];
   if (!DB.meta || typeof DB.meta !== 'object') DB.meta = {};
+  if (!DB.meta.lessonVideos || typeof DB.meta.lessonVideos !== 'object') DB.meta.lessonVideos = {};
 }
+// Security-event log for the SOC dashboard (ring buffer, never stores secrets)
+const SEV_RANK = { info: 0, low: 1, medium: 2, high: 3, critical: 4 };
+function logEvent(type, message, severity, mitre) {
+  if (!Array.isArray(DB.events)) DB.events = [];
+  DB.events.unshift({ id: id('E'), at: new Date().toISOString(), type, message: String(message).slice(0, 200), severity: SEV_RANK[severity] != null ? severity : 'info', mitre: mitre || '' });
+  DB.events = DB.events.slice(0, 400);
+}
+function maskIp(ip) { const p = String(ip || '').split('.'); return p.length === 4 ? `${p[0]}.${p[1]}.x.x` : 'host'; }
 
 // ---------- auth helpers ----------
 function hashPw(pw, salt = crypto.randomBytes(16).toString('hex')) {
@@ -92,6 +101,16 @@ function validEmail(e) { return typeof e === 'string' && EMAIL_RE.test(e) && !['
 function hasUser(key) { return Object.prototype.hasOwnProperty.call(DB.users, key); }
 const ADMIN_EMAILS = (process.env.HOPEUP_ADMINS || '').toLowerCase().split(',').map(s => s.trim()).filter(Boolean);
 function isAdmin(email) { return !!email && (ADMIN_EMAILS.includes(email) || (DB.meta && DB.meta.adminEmail === email)); }
+// Turn a YouTube/Vimeo/.mp4 link into a safe embeddable URL (or '' if unsupported)
+function normalizeVideo(u) {
+  u = String(u || '').trim(); if (!/^https?:\/\//i.test(u)) return '';
+  let m = u.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{6,15})/);
+  if (m) return 'https://www.youtube.com/embed/' + m[1];
+  m = u.match(/vimeo\.com\/(?:video\/)?(\d{5,})/);
+  if (m) return 'https://player.vimeo.com/video/' + m[1];
+  if (/^https:\/\/[^\s"'<>]+\.mp4(\?[^\s"'<>]*)?$/i.test(u)) return u;
+  return '';
+}
 
 // ---------- course catalog from ../education ----------
 function readTitle(dir) {
@@ -254,14 +273,16 @@ const server = http.createServer(async (req, res) => {
     DB.users[key] = { name, email: key, handle: uniqueHandle(name || key), pw: hashPw(password), progress: [], xp: 0, notes: {}, joined: new Date().toISOString(), plan: 'student' };
     // first account to register becomes the platform owner/admin (unless an admin env list is set)
     if (!DB.meta.adminEmail && !ADMIN_EMAILS.length) DB.meta.adminEmail = key;
+    logEvent('account.created', `New account registered from ${maskIp(ip)}`, 'info');
     saveDB(DB);
     return json(res, 200, { ok: true }, { 'Set-Cookie': `hopeup=${makeToken(key)}; ${COOKIE}` });
   }
   if (p === '/api/login' && req.method === 'POST') {
-    if (!rateLimit(ip, 'login', 10, 600000)) return json(res, 429, { error: 'Too many attempts. Try again later.' });
+    if (!rateLimit(ip, 'login', 10, 600000)) { logEvent('auth.bruteforce', `Login rate-limit tripped from ${maskIp(ip)} — possible brute force`, 'high', 'T1110'); return json(res, 429, { error: 'Too many attempts. Try again later.' }); }
     const { email, password } = await body(req); const key = (email || '').toLowerCase();
     const u = hasUser(key) ? DB.users[key] : null;
-    if (!u || typeof password !== 'string' || !checkPw(password, u.pw)) return json(res, 401, { error: 'Invalid email or password.' });
+    if (!u || typeof password !== 'string' || !checkPw(password, u.pw)) { logEvent('auth.failed', `Failed login for "${String(email || '').slice(0, 40)}" from ${maskIp(ip)}`, 'medium', 'T1110'); return json(res, 401, { error: 'Invalid email or password.' }); }
+    logEvent('auth.success', `Successful login from ${maskIp(ip)}`, 'info', 'T1078');
     return json(res, 200, { ok: true }, { 'Set-Cookie': `hopeup=${makeToken(key)}; ${COOKIE}` });
   }
   if (p === '/api/logout') { return json(res, 200, { ok: true }, { 'Set-Cookie': `hopeup=; HttpOnly; Path=/; Max-Age=0${SECURE ? '; Secure' : ''}` }); }
@@ -275,7 +296,49 @@ const server = http.createServer(async (req, res) => {
   }
   if (p === '/healthz') return json(res, 200, { ok: true, service: 'hopeup-platform', users: Object.keys(DB.users).length });
   if (p === '/api/catalog') return json(res, 200, { tracks: CATALOG });
-  if (p === '/api/module') { const mid = url.searchParams.get('id') || ''; return json(res, 200, CONTENT[mid] || { readme: '', lab: '' }); }
+  if (p === '/api/module') { const mid = url.searchParams.get('id') || ''; const c = CONTENT[mid] || { readme: '', lab: '' }; return json(res, 200, { ...c, video: DB.meta.lessonVideos[mid] || '' }); }
+  if (p === '/api/lesson-video') {
+    const email = userFromReq(req);
+    if (req.method === 'POST') {
+      if (!isAdmin(email)) return json(res, 403, { error: 'admins only' });
+      const b = await body(req); const mid = String(b.id || '');
+      const v = normalizeVideo(b.url || '');
+      if (b.url && !v) return json(res, 400, { error: 'Use a YouTube or Vimeo link, or a direct .mp4 URL.' });
+      if (v) DB.meta.lessonVideos[mid] = v; else delete DB.meta.lessonVideos[mid];
+      saveDB(DB); return json(res, 200, { ok: true, video: v });
+    }
+    return json(res, 200, { video: DB.meta.lessonVideos[url.searchParams.get('id') || ''] || '' });
+  }
+  if (p === '/api/media') {           // shared video & document library (link-based)
+    const email = userFromReq(req);
+    if (req.method === 'POST') {
+      if (!email) return json(res, 401, { error: 'not logged in' });
+      if (!rateLimit(ip, 'media', 30, 600000)) return json(res, 429, { error: 'Slow down a little.' });
+      const b = await body(req);
+      const kind = b.kind === 'doc' ? 'doc' : 'video';
+      const link = String(b.url || '').trim();
+      if (!/^https?:\/\//i.test(link)) return json(res, 400, { error: 'A valid https link is required.' });
+      const m = { id: id('M'), kind, title: String(b.title || '').slice(0, 140) || link, url: link.slice(0, 600),
+        embed: kind === 'video' ? normalizeVideo(link) : '', track: String(b.track || '').slice(0, 40),
+        by: DB.users[email].name, owner: email, at: new Date().toISOString() };
+      DB.media.unshift(m); DB.media = DB.media.slice(0, 500); saveDB(DB);
+      return json(res, 200, { ok: true, item: m });
+    }
+    if (req.method === 'DELETE') {
+      if (!email) return json(res, 401, { error: 'not logged in' });
+      const mid = url.searchParams.get('id'); const m = DB.media.find(x => x.id === mid);
+      if (!m) return json(res, 404, { error: 'not found' });
+      if (m.owner !== email && !isAdmin(email)) return json(res, 403, { error: 'not yours' });
+      DB.media = DB.media.filter(x => x.id !== mid); saveDB(DB); return json(res, 200, { ok: true });
+    }
+    return json(res, 200, { items: DB.media.map(m => ({ ...m, mine: email && m.owner === email })) });
+  }
+  if (p === '/api/soc/feed') {
+    if (!userFromReq(req)) return json(res, 401, { error: 'not logged in' });
+    const ev = DB.events.slice(0, 120);
+    const counts = ev.reduce((a, e) => (a[e.severity] = (a[e.severity] || 0) + 1, a), {});
+    return json(res, 200, { events: ev, counts, total: ev.length });
+  }
   if (p === '/api/resources') return json(res, 200, RESOURCES);
   if (p === '/api/tutor' && req.method === 'POST') {
     if (!rateLimit(ip, 'tutor', 40, 600000)) return json(res, 429, { error: 'Slow down a little.' });
@@ -428,6 +491,7 @@ const server = http.createServer(async (req, res) => {
       title: b.title, severity: b.severity || 'medium', writeup: b.writeup,
       status: 'triaging', reward: 0, created: new Date().toISOString() };
     DB.submissions[sub.id] = sub; saveDB(DB);
+    logEvent('report.submitted', `New ${sub.severity} report "${sub.title.slice(0, 50)}" on ${prog.title.slice(0, 40)}`, sub.severity === 'critical' ? 'critical' : sub.severity === 'high' ? 'high' : 'medium');
     return json(res, 200, { ok: true, submission: sub });
   }
   if (p === '/api/my-submissions') {

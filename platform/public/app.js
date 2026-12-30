@@ -13,7 +13,7 @@ document.addEventListener('click', e => {
 
 async function refreshMe() { try { me = await api('/api/me'); if (me.error) me = null; } catch { me = null; } window.ME = me; renderNav(); }
 function renderNav() {
-  if (me) navRight.innerHTML = `<button class="btn btn--ghost" data-nav="dash">Academy</button><button class="btn btn--ghost" data-nav="resources">Resources</button><button class="btn btn--ghost" data-nav="hunter">Bug Hunter</button><button class="btn btn--ghost" data-nav="leaderboard">Leaderboard</button><button class="btn btn--ghost" data-nav="community">Community</button>${me.admin ? '<button class="btn btn--ghost" data-nav="admin">⚙ Admin</button>' : ''}<button class="btn btn--ghost" id="logout">Log out</button>`;
+  if (me) navRight.innerHTML = `<button class="btn btn--ghost" data-nav="dash">Academy</button><button class="btn btn--ghost" data-nav="resources">Resources</button><button class="btn btn--ghost" data-nav="hunter">Bug Hunter</button><button class="btn btn--ghost" data-nav="soc">🛡 SOC</button><button class="btn btn--ghost" data-nav="board">🖊 Board</button><button class="btn btn--ghost" data-nav="leaderboard">Leaderboard</button><button class="btn btn--ghost" data-nav="community">Community</button>${me.admin ? '<button class="btn btn--ghost" data-nav="admin">⚙ Admin</button>' : ''}<button class="btn btn--ghost" id="logout">Log out</button>`;
   else navRight.innerHTML = `<button class="btn btn--ghost" data-nav="login">Log in</button><button class="btn btn--solid" data-nav="register">Sign up</button>`;
   const lo = document.getElementById('logout'); if (lo) lo.onclick = async () => { await fetch('/api/logout'); me = null; renderNav(); nav('home'); };
 }
@@ -31,6 +31,8 @@ async function route(where, arg) {
   if (where === 'hunter') { if (!me) return nav('login'); return renderHunter(); }
   if (where === 'community') { if (!me) return nav('login'); return renderCommunity(); }
   if (where === 'admin') { if (!me) return nav('login'); return renderAdmin(); }
+  if (where === 'soc') { if (!me) return nav('login'); return renderSOC(); }
+  if (where === 'board') { if (!me) return nav('login'); return renderBoard(); }
   if (where === 'leaderboard') { return renderLeaderboard(); }
 }
 
@@ -133,6 +135,14 @@ async function renderLesson(mid) {
   view.appendChild(tpl('lesson'));
   document.getElementById('lessonBack').onclick = () => nav('track', trackId);
   const data = await api('/api/module?id=' + encodeURIComponent(mid));
+  // optional lesson video + admin control to attach one
+  const vwrap = document.getElementById('lessonVideo');
+  const drawVideo = v => { vwrap.innerHTML = (v ? `<h3>🎬 Watch</h3>${videoEmbed(v)}` : '')
+    + (me.admin ? `<form id="vidForm" class="vidform"><input id="vidUrl" placeholder="Attach a YouTube/Vimeo/.mp4 link for this lesson" value="${esc(v || '')}"><button class="btn btn--ghost">${v ? 'Update' : 'Attach'} video</button></form>` : '');
+    const vf = document.getElementById('vidForm');
+    if (vf) vf.onsubmit = async e => { e.preventDefault(); const r = await api('/api/lesson-video', { method: 'POST', body: JSON.stringify({ id: mid, url: document.getElementById('vidUrl').value }) });
+      if (r.ok) { toast(r.video ? 'Video attached 🎬' : 'Video removed'); drawVideo(r.video); } else toast(r.error || 'Could not attach'); }; };
+  drawVideo(data.video);
   renderDeck(document.getElementById('lessonContent'), data.readme || '');
   document.getElementById('lessonLab').innerHTML = data.lab ? md(data.lab) : '<p class="muted">No lab for this lesson.</p>';
   const btn = document.getElementById('lessonDone');
@@ -189,6 +199,106 @@ function renderDeck(container, markdown) {
   prev.onclick = () => { if (i > 0) { i--; draw(); } };
   next.onclick = () => { if (i < slides.length - 1) { i++; draw(); } };
   draw();
+}
+
+// build a safe embed for an already-whitelisted video URL (youtube/vimeo embed or .mp4)
+function videoEmbed(url) {
+  if (!url) return '';
+  if (/\.mp4(\?|$)/i.test(url)) return `<video class="vid" src="${esc(url)}" controls playsinline></video>`;
+  return `<div class="vid"><iframe src="${esc(url)}" title="video" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>`;
+}
+
+/* ===== SOC monitoring dashboard ===== */
+let socTimer = null;
+const MITRE = [
+  ['Port scan detected', 'T1046 · Network Service Discovery', 'medium'],
+  ['Brute-force login attempt', 'T1110 · Brute Force', 'high'],
+  ['Suspicious PowerShell spawned', 'T1059.001 · PowerShell', 'high'],
+  ['Outbound beacon to rare host', 'T1071 · Application Layer Protocol', 'critical'],
+  ['New local admin account created', 'T1136 · Create Account', 'high'],
+  ['SMB share enumeration', 'T1135 · Network Share Discovery', 'medium'],
+  ['Credential dump tool signature', 'T1003 · OS Credential Dumping', 'critical'],
+  ['DNS query to known-bad domain', 'T1071.004 · DNS', 'high'],
+  ['Multiple failed sudo attempts', 'T1548 · Abuse Elevation Control', 'medium'],
+  ['Scheduled task created', 'T1053 · Scheduled Task/Job', 'low'],
+  ['Antivirus disabled on host', 'T1562 · Impair Defenses', 'critical'],
+  ['Normal user logon', 'T1078 · Valid Accounts', 'info'],
+];
+const SEVC = { info: '#6b7280', low: '#3b82f6', medium: '#f59e0b', high: '#f97316', critical: '#ef4444' };
+function socHost() { return `10.10.${(Math.random() * 254 | 0) + 1}.${(Math.random() * 254 | 0) + 1}`; }
+function renderSOC() {
+  view.appendChild(tpl('soc'));
+  const feed = document.getElementById('socFeed'), net = document.getElementById('socNet');
+  const tiles = document.getElementById('socTiles'), det = document.getElementById('socDetail');
+  let events = [], paused = false, counts = { critical: 0, high: 0, medium: 0, low: 0, info: 0 };
+  const sevBadge = s => `<span class="sev" style="background:${SEVC[s]}22;color:${SEVC[s]};border-color:${SEVC[s]}55">${s.toUpperCase()}</span>`;
+  const drawTiles = () => {
+    tiles.innerHTML = [['critical', '🔴'], ['high', '🟠'], ['medium', '🟡'], ['low', '🔵'], ['info', '⚪']]
+      .map(([s, i]) => `<div class="atile"><div class="atile__ic">${i}</div><div><b>${counts[s] || 0}</b><span>${s}</span></div></div>`).join('')
+      + `<div class="atile"><div class="atile__ic">📡</div><div><b>${events.length}</b><span>events</span></div></div>`;
+  };
+  const addEvent = (e) => {
+    events.unshift(e); events = events.slice(0, 200); counts[e.severity] = (counts[e.severity] || 0) + 1;
+    if (!paused) {
+      const row = document.createElement('div'); row.className = 'soc-row'; row.style.setProperty('--c', SEVC[e.severity]);
+      row.innerHTML = `<span class="soc-row__t">${new Date(e.at).toLocaleTimeString()}</span>${sevBadge(e.severity)}<span class="soc-row__m">${esc(e.message)}</span>${e.mitre ? `<span class="soc-row__k">${esc(e.mitre)}</span>` : ''}`;
+      row.onclick = () => investigate(e);
+      feed.prepend(row); while (feed.children.length > 60) feed.lastChild.remove();
+    }
+    drawTiles();
+  };
+  const investigate = async (e) => {
+    det.hidden = false;
+    det.innerHTML = `<h4>${sevBadge(e.severity)} ${esc(e.message)}</h4>${e.mitre ? `<p class="muted">ATT&CK: ${esc(e.mitre)}</p>` : ''}<p class="muted">Asking the AI analyst…</p>`;
+    const q = e.message + (e.mitre ? ' ' + e.mitre : '');
+    try { const r = await api('/api/tutor', { method: 'POST', body: JSON.stringify({ q }) });
+      det.innerHTML = `<h4>${sevBadge(e.severity)} ${esc(e.message)}</h4>${e.mitre ? `<p class="muted">ATT&CK: ${esc(e.mitre)}</p>` : ''}<div class="md">${md(r.answer || 'No guidance found.')}</div>${(r.sources || []).length ? `<p class="muted">Refs: ${r.sources.map(esc).join(' · ')}</p>` : ''}`;
+    } catch { det.innerHTML += '<p class="muted">AI analyst unavailable.</p>'; }
+    det.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  };
+  const simulate = () => {
+    const [msg, mitre, sev] = MITRE[Math.random() * MITRE.length | 0];
+    addEvent({ at: new Date().toISOString(), severity: sev, message: `${msg} — src ${socHost()}`, mitre, sim: true });
+    net.innerHTML = Array.from({ length: 7 }, () => {
+      const st = Math.random() < 0.18 ? 'blocked' : 'allowed';
+      return `<div class="soc-net__row"><span>${socHost()}</span><span>→</span><span>${socHost()}:${[22, 80, 443, 445, 3389, 53, 8080][Math.random() * 7 | 0]}</span><span class="soc-net__s ${st}">${st}</span></div>`;
+    }).join('');
+  };
+  // seed with real platform security events, then run a live training feed
+  (async () => {
+    try { const r = await api('/api/soc/feed'); (r.events || []).slice(0, 25).reverse().forEach(addEvent); } catch {}
+    simulate(); socTimer = setInterval(simulate, 2600);
+  })();
+  document.getElementById('socPause').onclick = (ev) => { paused = !paused; ev.target.textContent = paused ? '▶ Resume' : '⏸ Pause'; };
+  // stop the timer when leaving this view
+  const stop = () => { if (socTimer) { clearInterval(socTimer); socTimer = null; } window.removeEventListener('hashchange', stop); };
+  window.addEventListener('hashchange', stop);
+}
+
+/* ===== teaching whiteboard ===== */
+function renderBoard() {
+  view.appendChild(tpl('board'));
+  const cv = document.getElementById('wb'); const ctx = cv.getContext('2d');
+  const fit = () => { const r = cv.parentElement.getBoundingClientRect(); const s = cv.toDataURL();
+    cv.width = r.width - 4; cv.height = Math.max(420, Math.round((r.width - 4) * 0.52));
+    const img = new Image(); img.onload = () => ctx.drawImage(img, 0, 0); img.src = s;
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round'; };
+  let color = '#6d5efc', size = 3, drawing = false, erase = false, last = null;
+  const pos = e => { const r = cv.getBoundingClientRect(); const t = e.touches ? e.touches[0] : e; return { x: t.clientX - r.left, y: t.clientY - r.top }; };
+  const start = e => { drawing = true; last = pos(e); e.preventDefault(); };
+  const move = e => { if (!drawing) return; const p = pos(e);
+    ctx.strokeStyle = erase ? '#0b0e14' : color; ctx.lineWidth = erase ? 26 : size;
+    ctx.beginPath(); ctx.moveTo(last.x, last.y); ctx.lineTo(p.x, p.y); ctx.stroke(); last = p; e.preventDefault(); };
+  const end = () => { drawing = false; };
+  cv.addEventListener('mousedown', start); cv.addEventListener('mousemove', move); window.addEventListener('mouseup', end);
+  cv.addEventListener('touchstart', start, { passive: false }); cv.addEventListener('touchmove', move, { passive: false }); cv.addEventListener('touchend', end);
+  document.querySelectorAll('[data-wbc]').forEach(b => { b.style.background = b.dataset.wbc;
+    b.onclick = () => { color = b.dataset.wbc; erase = false; document.querySelectorAll('[data-wbc]').forEach(x => x.classList.remove('on')); b.classList.add('on'); document.getElementById('wbErase').classList.remove('on'); }; });
+  document.getElementById('wbSize').oninput = e => size = +e.target.value;
+  document.getElementById('wbErase').onclick = e => { erase = !erase; e.target.classList.toggle('on', erase); };
+  document.getElementById('wbClear').onclick = () => { ctx.fillStyle = '#0b0e14'; ctx.fillRect(0, 0, cv.width, cv.height); };
+  document.getElementById('wbSave').onclick = () => { const a = document.createElement('a'); a.download = 'hopeup-board.png'; a.href = cv.toDataURL(); a.click(); };
+  requestAnimationFrame(() => { fit(); ctx.fillStyle = '#0b0e14'; ctx.fillRect(0, 0, cv.width, cv.height); document.querySelector('[data-wbc]').classList.add('on'); });
 }
 
 async function renderResources() {
@@ -311,6 +421,21 @@ async function renderCommunity() {
     if (!f.title || !f.date) { toast('Title and date needed'); return; }
     const r = await api('/api/schedule', { method: 'POST', body: JSON.stringify(f) });
     if (r.ok) { toast('Session added 📅'); e.target.reset(); drawSched(await api('/api/schedule')); } else toast(r.error || 'Could not add'); };
+  // media library (videos + documents)
+  const mediaBox = document.getElementById('mediaList');
+  const drawMedia = items => {
+    const vids = items.filter(i => i.kind === 'video'), docs = items.filter(i => i.kind === 'doc');
+    mediaBox.innerHTML =
+      `<h4>🎬 Videos</h4>` + (vids.length ? vids.map(m => `<div class="media"><div class="media__b"><b>${esc(m.title)}</b><div class="muted">by ${esc(m.by)}${m.track ? ' · ' + esc(m.track) : ''}</div>${m.embed ? videoEmbed(m.embed) : `<a href="${esc(m.url)}" target="_blank" rel="noopener" style="color:var(--p)">open ↗</a>`}</div>${m.mine || (me && me.admin) ? `<button class="btn btn--ghost" data-mdel="${m.id}" style="padding:3px 8px">✕</button>` : ''}</div>`).join('') : '<p class="muted">No videos yet.</p>')
+      + `<h4 style="margin-top:14px">📄 Documents & links</h4>` + (docs.length ? docs.map(m => `<div class="media"><div class="media__b"><b><a href="${esc(m.url)}" target="_blank" rel="noopener" style="color:var(--p)">${esc(m.title)} ↗</a></b><div class="muted">by ${esc(m.by)}${m.track ? ' · ' + esc(m.track) : ''}</div></div>${m.mine || (me && me.admin) ? `<button class="btn btn--ghost" data-mdel="${m.id}" style="padding:3px 8px">✕</button>` : ''}</div>`).join('') : '<p class="muted">No documents yet.</p>');
+    document.querySelectorAll('[data-mdel]').forEach(b => b.onclick = async () => { await api('/api/media?id=' + b.dataset.mdel, { method: 'DELETE' }); drawMedia((await api('/api/media')).items); });
+  };
+  drawMedia((await api('/api/media')).items || []);
+  const mf = document.getElementById('mediaForm');
+  if (mf) mf.onsubmit = async e => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.target));
+    if (!/^https?:\/\//.test(f.url || '')) { toast('Paste an https link'); return; }
+    const r = await api('/api/media', { method: 'POST', body: JSON.stringify(f) });
+    if (r.ok) { toast('Added to library 📚'); e.target.reset(); drawMedia((await api('/api/media')).items); } else toast(r.error || 'Could not add'); };
   // discord (only if a real invite is configured)
   const dw = document.getElementById('discordWrap');
   dw.innerHTML = sched.discord ? `<a class="btn btn--solid" href="${esc(sched.discord)}" target="_blank" rel="noopener">Join Discord</a>` : '';

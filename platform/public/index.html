@@ -81,7 +81,7 @@
   <section class="lesson">
     <button class="back" id="lessonBack">← Back to track</button>
     <div class="lesson__grid">
-      <article class="card lesson__body"><div id="lessonContent" class="md"></div></article>
+      <article class="card lesson__body"><div id="lessonVideo" class="lesson__video"></div><div id="lessonContent" class="md"></div></article>
       <aside class="lesson__side">
         <div class="card"><h4>🧪 Lab</h4><div id="lessonLab" class="md"></div></div>
         <div class="card"><h4>✅ Complete</h4><p class="muted">Finish the lab, then mark it done to earn XP.</p>
@@ -182,6 +182,54 @@
         <div id="commRes" class="card"></div>
       </div>
     </div>
+
+    <h3 style="margin-top:26px">🎬 Media & document library</h3>
+    <p class="muted" style="margin-bottom:10px">Share a lecture video (YouTube, Vimeo or a direct link) or a document/cheatsheet link — everyone learns from it. Videos play right here.</p>
+    <details class="card addsess"><summary>➕ Add a video or document</summary>
+      <form id="mediaForm" class="addsess__form">
+        <input name="title" placeholder="Title (e.g. SQL injection — live walkthrough)" required>
+        <input name="url" placeholder="Link — https://youtube.com/…  or  https://…/notes.pdf" required>
+        <div class="addsess__row">
+          <select name="kind"><option value="video">🎬 Video</option><option value="doc">📄 Document / link</option></select>
+          <input name="track" placeholder="Track (optional)">
+        </div>
+        <button class="btn btn--solid">Add to library</button>
+      </form>
+    </details>
+    <div id="mediaList" class="media-grid"></div>
+  </section>
+</template>
+
+<template id="tpl-soc">
+  <section>
+    <div class="dash__head card"><div><h2>🛡️ SOC — Security Operations Center</h2><p class="muted">Live security monitoring lab: real platform events plus a training feed of alerts mapped to MITRE ATT&CK. Click any alert to investigate with the AI analyst.</p></div>
+      <span class="soc-live"><span class="dot"></span>LIVE</span></div>
+    <div id="socTiles" class="atiles"></div>
+    <div class="soc-grid">
+      <div class="card soc-card">
+        <div class="soc-head"><h3>📡 Event stream</h3><button class="btn btn--ghost" id="socPause">⏸ Pause</button></div>
+        <div id="socFeed" class="soc-feed"></div>
+      </div>
+      <div class="soc-side">
+        <div class="card"><h3>🌐 Network connections</h3><div id="socNet" class="soc-net"></div></div>
+        <div class="card soc-detail" id="socDetail" hidden></div>
+      </div>
+    </div>
+    <p class="muted" style="margin-top:12px">Training environment — alerts are simulated for learning alongside your platform's real auth/report events. Next: connect live host/network log sources.</p>
+  </section>
+</template>
+
+<template id="tpl-board">
+  <section>
+    <div class="dash__head card"><div><h2>🖊️ Teaching whiteboard</h2><p class="muted">Draw, diagram an attack path, explain a concept live. Save your board as an image to share with students.</p></div></div>
+    <div class="wb-tools card">
+      <span class="wb-colors"><button data-wbc="#6d5efc"></button><button data-wbc="#18c6b5"></button><button data-wbc="#ff7ac6"></button><button data-wbc="#f59e0b"></button><button data-wbc="#ef4444"></button><button data-wbc="#ffffff"></button></span>
+      <label class="wb-size">Pen <input id="wbSize" type="range" min="1" max="14" value="3"></label>
+      <button class="btn btn--ghost" id="wbErase">🧽 Eraser</button>
+      <button class="btn btn--ghost" id="wbClear">🗑 Clear</button>
+      <button class="btn btn--solid" id="wbSave">⬇ Save PNG</button>
+    </div>
+    <div class="wb-wrap card"><canvas id="wb"></canvas></div>
   </section>
 </template>
 
