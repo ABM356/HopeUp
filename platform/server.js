@@ -17,11 +17,18 @@ const EDU = path.join(ROOT, '..', 'education');
 const DB_FILE = path.join(ROOT, 'data', 'db.json');
 const SECRET = process.env.HOPEUP_SECRET || 'change-me-in-production';
 const BASE_URL = process.env.BASE_URL || `http://localhost:${PORT}`;
+// Payments (Stripe) — set these in the environment to enable real checkout.
+const STRIPE_KEY = process.env.STRIPE_SECRET_KEY || '';
+const PRICE_PRO = process.env.STRIPE_PRICE_PRO || '';         // a Stripe Price ID
+const PLATFORM_FEE_BPS = parseInt(process.env.HOPEUP_FEE_BPS || '1000', 10); // 10% marketplace fee
+const DISCORD_URL = process.env.DISCORD_URL || 'https://discord.gg/your-invite';
 
 // ---------- tiny JSON store ----------
-function loadDB() { try { return JSON.parse(fs.readFileSync(DB_FILE, 'utf8')); } catch { return { users: {}, certs: {} }; } }
+function loadDB() { try { return JSON.parse(fs.readFileSync(DB_FILE, 'utf8')); } catch { return {}; } }
 function saveDB(db) { fs.mkdirSync(path.dirname(DB_FILE), { recursive: true }); fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2)); }
 let DB = loadDB();
+// ensure collections exist
+for (const k of ['users', 'certs', 'programs', 'submissions', 'posts']) if (!DB[k]) DB[k] = (k === 'posts' ? [] : {});
 
 // ---------- auth helpers ----------
 function hashPw(pw, salt = crypto.randomBytes(16).toString('hex')) {
@@ -78,7 +85,29 @@ function maybeCert(email, trackId) {
 // ---------- http helpers ----------
 function json(res, code, obj, extra = {}) { res.writeHead(code, { 'Content-Type': 'application/json', ...extra }); res.end(JSON.stringify(obj)); }
 function body(req) { return new Promise(r => { let b = ''; req.on('data', c => { b += c; if (b.length > 1e5) req.destroy(); }); req.on('end', () => { try { r(JSON.parse(b || '{}')); } catch { r({}); } }); }); }
-const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png' };
+const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json' };
+
+// ---------- Stripe (REST via fetch; no SDK) ----------
+function stripeForm(obj, prefix = '') {
+  // encode nested object as application/x-www-form-urlencoded (Stripe style)
+  const parts = [];
+  for (const k in obj) {
+    const key = prefix ? `${prefix}[${k}]` : k;
+    const v = obj[k];
+    if (v && typeof v === 'object') parts.push(stripeForm(v, key));
+    else parts.push(`${encodeURIComponent(key)}=${encodeURIComponent(v)}`);
+  }
+  return parts.join('&');
+}
+async function stripe(endpoint, data) {
+  const r = await fetch('https://api.stripe.com/v1/' + endpoint, {
+    method: 'POST',
+    headers: { 'Authorization': 'Bearer ' + STRIPE_KEY, 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: stripeForm(data)
+  });
+  return r.json();
+}
+const id = (pre) => pre + '-' + crypto.randomBytes(5).toString('hex');
 
 // ---------- server ----------
 const server = http.createServer(async (req, res) => {
@@ -127,6 +156,84 @@ const server = http.createServer(async (req, res) => {
     const code = (url.searchParams.get('code') || '').toUpperCase();
     const c = DB.certs[code];
     return json(res, 200, c ? { valid: true, name: c.name, track: c.trackTitle, issued: c.issued, code } : { valid: false });
+  }
+
+  // ---- payments (Stripe) ----
+  if (p === '/api/checkout' && req.method === 'POST') {
+    const email = userFromReq(req); if (!email) return json(res, 401, { error: 'not logged in' });
+    if (!STRIPE_KEY || !PRICE_PRO) return json(res, 503, { error: 'Payments not configured. Set STRIPE_SECRET_KEY and STRIPE_PRICE_PRO.' });
+    const s = await stripe('checkout/sessions', {
+      mode: 'subscription', success_url: `${BASE_URL}/?upgraded=1`, cancel_url: `${BASE_URL}/`,
+      customer_email: email, 'line_items': { 0: { price: PRICE_PRO, quantity: 1 } },
+      'metadata': { email, purpose: 'pro' }
+    });
+    if (s.error) return json(res, 502, { error: s.error.message });
+    return json(res, 200, { url: s.url });
+  }
+  if (p === '/api/stripe-webhook' && req.method === 'POST') {
+    // NOTE: verify the Stripe-Signature header in production (STRIPE_WEBHOOK_SECRET).
+    const evt = await body(req);
+    if (evt.type === 'checkout.session.completed') {
+      const em = evt.data?.object?.metadata?.email;
+      if (em && DB.users[em]) { DB.users[em].plan = 'pro'; saveDB(DB); }
+    }
+    return json(res, 200, { received: true });
+  }
+
+  // ---- HOPEUP Bug Hunter marketplace ----
+  if (p === '/api/programs') {
+    if (req.method === 'POST') {
+      const email = userFromReq(req); if (!email) return json(res, 401, { error: 'not logged in' });
+      const b = await body(req);
+      if (!b.title || !b.scope) return json(res, 400, { error: 'title and scope required' });
+      const prog = { id: id('PRG'), owner: email, company: b.company || DB.users[email].name,
+        title: b.title, scope: b.scope, rewardMin: +b.rewardMin || 0, rewardMax: +b.rewardMax || 0,
+        status: 'open', created: new Date().toISOString() };
+      DB.programs[prog.id] = prog; saveDB(DB);
+      return json(res, 200, { ok: true, program: prog });
+    }
+    return json(res, 200, { programs: Object.values(DB.programs).filter(p => p.status === 'open') });
+  }
+  if (p === '/api/submit' && req.method === 'POST') {
+    const email = userFromReq(req); if (!email) return json(res, 401, { error: 'not logged in' });
+    const b = await body(req);
+    const prog = DB.programs[b.programId]; if (!prog) return json(res, 400, { error: 'unknown program' });
+    if (!b.title || !b.writeup) return json(res, 400, { error: 'title and writeup required' });
+    const sub = { id: id('SUB'), programId: prog.id, programTitle: prog.title, hunter: email,
+      title: b.title, severity: b.severity || 'medium', writeup: b.writeup,
+      status: 'triaging', reward: 0, created: new Date().toISOString() };
+    DB.submissions[sub.id] = sub; saveDB(DB);
+    return json(res, 200, { ok: true, submission: sub });
+  }
+  if (p === '/api/my-submissions') {
+    const email = userFromReq(req); if (!email) return json(res, 401, { error: 'not logged in' });
+    const mine = Object.values(DB.submissions).filter(s => s.hunter === email);
+    const incoming = Object.values(DB.submissions).filter(s => DB.programs[s.programId]?.owner === email);
+    return json(res, 200, { mine, incoming });
+  }
+  if (p === '/api/triage' && req.method === 'POST') {
+    const email = userFromReq(req); if (!email) return json(res, 401, { error: 'not logged in' });
+    const b = await body(req); const sub = DB.submissions[b.id];
+    if (!sub || DB.programs[sub.programId]?.owner !== email) return json(res, 403, { error: 'not your program' });
+    if (['accepted', 'rejected'].includes(b.decision)) {
+      sub.status = b.decision; sub.reward = b.decision === 'accepted' ? (+b.reward || 0) : 0;
+      // Payout note: with Stripe Connect, transfer (reward - platform fee) to the hunter's connected account.
+      sub.feeBps = PLATFORM_FEE_BPS;
+      saveDB(DB);
+    }
+    return json(res, 200, { ok: true, submission: sub });
+  }
+
+  // ---- community discussion board ----
+  if (p === '/api/posts') {
+    if (req.method === 'POST') {
+      const email = userFromReq(req); if (!email) return json(res, 401, { error: 'not logged in' });
+      const b = await body(req); if (!b.text) return json(res, 400, { error: 'text required' });
+      DB.posts.unshift({ id: id('P'), author: DB.users[email].name, text: String(b.text).slice(0, 2000), at: new Date().toISOString() });
+      DB.posts = DB.posts.slice(0, 500); saveDB(DB);
+      return json(res, 200, { ok: true });
+    }
+    return json(res, 200, { posts: DB.posts.slice(0, 100), discord: DISCORD_URL });
   }
 
   // ---- certificate render (server-side, printable) ----

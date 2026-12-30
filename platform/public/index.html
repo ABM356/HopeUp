@@ -64,6 +64,43 @@
   </section>
 </template>
 
+<template id="tpl-hunter">
+  <section>
+    <div class="dash__head card"><div><h2>🐛 HOPEUP Bug Hunter</h2><p class="muted">Companies post programs. Hunters find bugs and get paid. HOPEUP connects you.</p></div>
+      <button class="btn btn--ghost" id="togglePost">Post a program</button></div>
+    <form id="progForm" class="card" hidden style="margin-bottom:18px;display:grid;gap:10px">
+      <b>Post a program (for companies)</b>
+      <input name="title" placeholder="Program title (e.g. Acme Web App VDP)" required>
+      <input name="company" placeholder="Company name">
+      <textarea name="scope" placeholder="In-scope assets & rules (be specific)" rows="3" required></textarea>
+      <div style="display:flex;gap:10px"><input name="rewardMin" type="number" placeholder="Min reward $"><input name="rewardMax" type="number" placeholder="Max reward $"></div>
+      <button class="btn btn--solid" type="submit">Publish program</button>
+    </form>
+    <h3>Open programs</h3>
+    <div id="programs" class="certs"></div>
+    <h3>My submissions</h3><div id="mysubs"></div>
+    <h3>Incoming reports (my programs)</h3><div id="incoming"></div>
+  </section>
+</template>
+
+<template id="tpl-community">
+  <section>
+    <div class="dash__head card"><div><h2>💬 Community</h2><p class="muted">Learn together — discuss, share, and join live sessions.</p></div>
+      <a class="btn btn--solid" id="discord" target="_blank">Join Discord</a></div>
+    <div class="tracks" style="margin-bottom:20px">
+      <div class="track"><h3>📅 Weekly lectures</h3><p class="muted">Live sessions on Zoom/Discord. Schedule is posted in the community and calendar.</p></div>
+      <div class="track"><h3>📚 Resources</h3><p class="muted">Cheatsheets, methodology, and reading — in the OS and the knowledge hub.</p></div>
+      <div class="track"><h3>🎙️ Voice & chat</h3><p class="muted">Real-time voice/text channels live in the HOPEUP Discord.</p></div>
+    </div>
+    <h3>Discussion board</h3>
+    <form id="postForm" class="card" style="display:flex;gap:10px;margin-bottom:14px">
+      <input name="text" placeholder="Share something, ask a question…" required style="flex:1;padding:11px;border-radius:9px;border:1px solid var(--line);background:var(--card2);color:var(--ink)">
+      <button class="btn btn--solid">Post</button>
+    </form>
+    <div id="board" style="display:flex;flex-direction:column;gap:10px"></div>
+  </section>
+</template>
+
 <script src="app.js"></script>
 </body>
 </html>

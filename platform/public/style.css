@@ -56,3 +56,8 @@ main{flex:1;padding:30px 20px 60px}
 .foot{border-top:1px solid var(--line);padding:22px 0;color:var(--muted);font-size:13px;text-align:center}.foot a{color:var(--p)}
 @media(max-width:800px){.tracks{grid-template-columns:1fr 1fr}}
 @media(max-width:540px){.tracks{grid-template-columns:1fr}}
+
+/* global form field theming (covers marketplace/community forms) */
+input,textarea,select{font-family:inherit;font-size:15px}
+.card input:not([type=submit]),.card textarea,.card select{background:var(--card2);color:var(--ink);border:1px solid var(--line);border-radius:9px;padding:11px 13px}
+.card input:focus,.card textarea:focus,.card select:focus{outline:none;border-color:var(--p)}

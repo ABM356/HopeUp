@@ -13,7 +13,7 @@ document.addEventListener('click', e => {
 
 async function refreshMe() { try { me = await api('/api/me'); if (me.error) me = null; } catch { me = null; } renderNav(); }
 function renderNav() {
-  if (me) navRight.innerHTML = `<span class="muted">Lv ${me.level} · ${me.xp} XP</span><button class="btn btn--ghost" data-nav="dash">Dashboard</button><button class="btn btn--ghost" id="logout">Log out</button>`;
+  if (me) navRight.innerHTML = `<button class="btn btn--ghost" data-nav="dash">Dashboard</button><button class="btn btn--ghost" data-nav="hunter">Bug Hunter</button><button class="btn btn--ghost" data-nav="community">Community</button><button class="btn btn--ghost" id="logout">Log out</button>`;
   else navRight.innerHTML = `<button class="btn btn--ghost" data-nav="login">Log in</button><button class="btn btn--solid" data-nav="register">Sign up</button>`;
   const lo = document.getElementById('logout'); if (lo) lo.onclick = async () => { await fetch('/api/logout'); me = null; renderNav(); nav('home'); };
 }
@@ -26,6 +26,8 @@ async function route(where, arg) {
   if (where === 'login' || where === 'register') return renderAuth(where);
   if (where === 'dash') { if (!me) return nav('login'); return renderDash(); }
   if (where === 'track') { if (!me) return nav('login'); return renderTrack(arg); }
+  if (where === 'hunter') { if (!me) return nav('login'); return renderHunter(); }
+  if (where === 'community') { if (!me) return nav('login'); return renderCommunity(); }
 }
 
 function renderHome() {
@@ -56,7 +58,8 @@ async function renderDash() {
   await refreshMe(); if (!me) return nav('login');
   view.appendChild(tpl('dash'));
   document.getElementById('hello').textContent = `Hi, ${me.name.split(' ')[0]} 👋`;
-  document.getElementById('planLine').textContent = `${me.plan[0].toUpperCase()+me.plan.slice(1)} plan`;
+  document.getElementById('planLine').innerHTML = `${me.plan[0].toUpperCase()+me.plan.slice(1)} plan ${me.plan==='student'?'· <a id="upgrade" style="color:var(--p)">Upgrade to Pro</a>':''}`;
+  const up=document.getElementById('upgrade'); if(up) up.onclick=async()=>{const r=await api('/api/checkout',{method:'POST',body:'{}'}); if(r.url) location=r.url; else toast(r.error||'Checkout unavailable');};
   document.getElementById('lvl').textContent = me.level;
   document.getElementById('xp').textContent = me.xp + ' XP';
   const need = (me.level ** 2) * 100, prev = ((me.level - 1) ** 2) * 100;
@@ -107,5 +110,63 @@ function toast(msg) {
   const d = document.createElement('div'); d.className = 'toast'; d.textContent = msg;
   document.body.appendChild(d); setTimeout(() => d.remove(), 5000);
 }
+
+
+async function renderHunter() {
+  view.appendChild(tpl('hunter'));
+  document.getElementById('discord');
+  const pf = document.getElementById('progForm');
+  document.getElementById('togglePost').onclick = () => pf.hidden = !pf.hidden;
+  pf.onsubmit = async e => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.target));
+    const r = await api('/api/programs', { method:'POST', body: JSON.stringify(f) });
+    if (r.ok) { toast('Program published'); pf.reset(); pf.hidden = true; load(); } else toast(r.error); };
+  async function load() {
+    const { programs } = await api('/api/programs');
+    document.getElementById('programs').innerHTML = programs.length ? programs.map(p => `
+      <div class="certcard" style="flex-direction:column;align-items:flex-start;gap:8px">
+        <div><b>${esc(p.title)}</b> <span class="muted">· ${esc(p.company)}</span></div>
+        <div class="muted" style="font-size:13px">${esc(p.scope)}</div>
+        <div class="badge">$${p.rewardMin}–$${p.rewardMax}</div>
+        <form data-prog="${p.id}" style="width:100%;display:grid;gap:8px;margin-top:6px">
+          <input name="title" placeholder="Vulnerability title" required style="padding:9px;border-radius:8px;border:1px solid var(--line);background:var(--card2);color:var(--ink)">
+          <div style="display:flex;gap:8px">
+            <select name="severity" style="padding:9px;border-radius:8px;border:1px solid var(--line);background:var(--card2);color:var(--ink)"><option>low</option><option selected>medium</option><option>high</option><option>critical</option></select>
+            <input name="writeup" placeholder="Short write-up / steps" required style="flex:1;padding:9px;border-radius:8px;border:1px solid var(--line);background:var(--card2);color:var(--ink)">
+          </div>
+          <button class="btn btn--solid">Submit report</button>
+        </form>
+      </div>`).join('') : '<p class="muted">No open programs yet. Companies can post one above.</p>';
+    document.querySelectorAll('[data-prog]').forEach(fm => fm.onsubmit = async e => {
+      e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); f.programId = fm.dataset.prog;
+      const r = await api('/api/submit', { method:'POST', body: JSON.stringify(f) });
+      if (r.ok) { toast('Report submitted'); loadSubs(); } else toast(r.error);
+    });
+  }
+  async function loadSubs() {
+    const { mine, incoming } = await api('/api/my-submissions');
+    document.getElementById('mysubs').innerHTML = mine.length ? mine.map(s =>
+      `<div class="mod"><div class="mod__b"><b>${esc(s.title)}</b><div class="muted">${esc(s.programTitle)} · ${s.severity}</div></div><span class="badge">${s.status}${s.reward?` · $${s.reward}`:''}</span></div>`).join('') : '<p class="muted">No submissions yet.</p>';
+    document.getElementById('incoming').innerHTML = incoming.length ? incoming.map(s =>
+      `<div class="mod"><div class="mod__b"><b>${esc(s.title)}</b><div class="muted">${esc(s.writeup).slice(0,80)} · from ${esc(s.hunter)}</div></div>
+        ${s.status==='triaging'?`<span style="display:flex;gap:6px"><input type="number" placeholder="$" data-r="${s.id}" style="width:80px;padding:7px;border-radius:7px;border:1px solid var(--line);background:var(--card2);color:var(--ink)"><button class="btn btn--solid" data-acc="${s.id}">Accept</button><button class="btn btn--ghost" data-rej="${s.id}">Reject</button></span>`:`<span class="badge">${s.status}${s.reward?` · $${s.reward}`:''}</span>`}</div>`).join('') : '<p class="muted">No incoming reports.</p>';
+    document.querySelectorAll('[data-acc]').forEach(b=>b.onclick=async()=>{const r=document.querySelector(`[data-r="${b.dataset.acc}"]`).value;await api('/api/triage',{method:'POST',body:JSON.stringify({id:b.dataset.acc,decision:'accepted',reward:r})});toast('Accepted — pay out via Stripe Connect');loadSubs();});
+    document.querySelectorAll('[data-rej]').forEach(b=>b.onclick=async()=>{await api('/api/triage',{method:'POST',body:JSON.stringify({id:b.dataset.rej,decision:'rejected'})});loadSubs();});
+  }
+  load(); loadSubs();
+}
+
+async function renderCommunity() {
+  view.appendChild(tpl('community'));
+  const { posts, discord } = await api('/api/posts');
+  document.getElementById('discord').href = discord;
+  const board = document.getElementById('board');
+  const draw = ps => board.innerHTML = ps.length ? ps.map(p => `<div class="mod"><div class="mod__b"><b>${esc(p.author)}</b> <span class="muted">· ${new Date(p.at).toLocaleString()}</span><div>${esc(p.text)}</div></div></div>`).join('') : '<p class="muted">Be the first to post.</p>';
+  draw(posts);
+  document.getElementById('postForm').onsubmit = async e => { e.preventDefault(); const t = e.target.text.value.trim(); if(!t) return;
+    await api('/api/posts', { method:'POST', body: JSON.stringify({ text: t }) }); e.target.reset();
+    draw((await api('/api/posts')).posts); };
+}
+
+function esc(s){ return (s||'').replace(/[<>&]/g,m=>({'<':'&lt;','>':'&gt;','&':'&amp;'}[m])); }
 
 (async () => { await refreshMe(); route('home'); })();
