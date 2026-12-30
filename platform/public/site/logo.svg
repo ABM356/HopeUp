@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="420" height="120" viewBox="0 0 420 120">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#00E5A0"/><stop offset="1" stop-color="#1ff0c0"/>
+    </linearGradient>
+  </defs>
+  <!-- mark: upward shield/chevron -->
+  <g transform="translate(14,16)">
+    <path d="M44 4 L80 20 V48 C80 72 64 84 44 92 C24 84 8 72 8 48 V20 Z" fill="none" stroke="url(#g)" stroke-width="4"/>
+    <polygon points="44,30 62,58 50,58 44,46 38,58 26,58" fill="url(#g)"/>
+  </g>
+  <!-- wordmark -->
+  <text x="104" y="62" font-family="'Space Grotesk','JetBrains Mono',monospace" font-size="46" font-weight="800" fill="#E6F1FF" letter-spacing="2">HOPEUP</text>
+  <text x="106" y="90" font-family="Inter,system-ui,sans-serif" font-size="16" font-weight="600" fill="#00E5A0" letter-spacing="6">TECH · SECURITY</text>
+</svg>

@@ -398,6 +398,9 @@ const server = http.createServer(async (req, res) => {
     return res.end(c ? certHTML(c) : '<h1>Certificate not found</h1>');
   }
 
+  // ---- marketing site (folded in at /site) ----
+  if (p === '/site') { res.writeHead(302, { Location: '/site/' }); return res.end(); }
+  if (p === '/site/') { return fs.readFile(path.join(PUB, 'site', 'index.html'), (e, b) => { if (e) { res.writeHead(404); res.end('not found'); } else { res.writeHead(200, { 'Content-Type': 'text/html' }); res.end(b); } }); }
   // ---- static ----
   let f = p === '/' ? '/index.html' : p;
   const file = path.join(PUB, path.normalize(f));
