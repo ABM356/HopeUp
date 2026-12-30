@@ -35,22 +35,57 @@ const STRIPE_WEBHOOK_SECRET = process.env.STRIPE_WEBHOOK_SECRET || '';
 const PLATFORM_FEE_BPS = parseInt(process.env.HOPEUP_FEE_BPS || '1000', 10); // 10% marketplace fee
 const DISCORD_URL = process.env.DISCORD_URL || 'https://discord.gg/your-invite';
 
-// ---------- tiny JSON store ----------
-function loadDB() { try { return JSON.parse(fs.readFileSync(DB_FILE, 'utf8')); } catch { return {}; } }
-function saveDB(db) { fs.mkdirSync(path.dirname(DB_FILE), { recursive: true }); fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2)); }
-let DB = loadDB();
-// ensure collections exist
-for (const k of ['users', 'certs', 'programs', 'submissions', 'posts']) if (!DB[k]) DB[k] = (k === 'posts' ? [] : {});
+// ---------- durable store: Supabase (secure RPC) with local-file fallback ----------
+// Data lives in an RLS-locked table reachable only through secret-gated SQL functions,
+// so the public anon key alone cannot read or write it. Falls back to a local file.
+const SB_URL = (process.env.SUPABASE_URL || '').replace(/\/+$/, '');
+const SB_KEY = process.env.SUPABASE_ANON_KEY || '';
+const DB_SECRET = process.env.HOPEUP_DB_SECRET || '';
+const SB_ENABLED = !!(SB_URL && SB_KEY && DB_SECRET);
+async function sbRPC(fn, args) {
+  const r = await fetch(`${SB_URL}/rest/v1/rpc/${fn}`, {
+    method: 'POST',
+    headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY, 'Content-Type': 'application/json' },
+    body: JSON.stringify(args),
+  });
+  const txt = await r.text();
+  if (!r.ok) throw new Error(`${fn} ${r.status} ${txt.slice(0, 160)}`);
+  return txt ? JSON.parse(txt) : null;
+}
+function loadFile() { try { return JSON.parse(fs.readFileSync(DB_FILE, 'utf8')); } catch { return {}; } }
+async function loadDB() {
+  if (SB_ENABLED) {
+    try { const d = await sbRPC('hopeup_load', { p_secret: DB_SECRET }); if (d && typeof d === 'object') return d; }
+    catch (e) { console.error('[store] Supabase load failed, using local file:', e.message); }
+  }
+  return loadFile();
+}
+let _saveTimer = null, _dirty = false;
+function saveDB(db) {
+  try { fs.mkdirSync(path.dirname(DB_FILE), { recursive: true }); fs.writeFileSync(DB_FILE, JSON.stringify(db)); } catch {}
+  if (SB_ENABLED) { _dirty = true; if (!_saveTimer) _saveTimer = setTimeout(flushDB, 800); }
+}
+async function flushDB() {
+  _saveTimer = null; if (!_dirty) return; _dirty = false;
+  try { await sbRPC('hopeup_save', { p_secret: DB_SECRET, p_data: DB }); }
+  catch (e) { console.error('[store] Supabase save failed, will retry:', e.message); _dirty = true; if (!_saveTimer) _saveTimer = setTimeout(flushDB, 4000); }
+}
+let DB = {};
+function ensureCollections() { for (const k of ['users', 'certs', 'programs', 'submissions', 'posts']) if (!DB[k]) DB[k] = (k === 'posts' ? [] : {}); }
 
 // ---------- auth helpers ----------
 function hashPw(pw, salt = crypto.randomBytes(16).toString('hex')) {
   const h = crypto.scryptSync(pw, salt, 64).toString('hex'); return `${salt}:${h}`;
 }
-function checkPw(pw, stored) { const [salt, h] = stored.split(':'); return crypto.timingSafeEqual(Buffer.from(h), Buffer.from(crypto.scryptSync(pw, salt, 64).toString('hex'))); }
+function checkPw(pw, stored) { try { const [salt, h] = String(stored).split(':'); if (!salt || !h) return false; const a = Buffer.from(h, 'hex'); const b = Buffer.from(crypto.scryptSync(pw, salt, 64).toString('hex'), 'hex'); return a.length === b.length && crypto.timingSafeEqual(a, b); } catch { return false; } }
 function sign(data) { return crypto.createHmac('sha256', SECRET).update(data).digest('hex'); }
 function makeToken(email) { const body = Buffer.from(JSON.stringify({ email, t: Date.now() })).toString('base64url'); return `${body}.${sign(body)}`; }
 function readToken(tok) { if (!tok) return null; const [body, sig] = tok.split('.'); if (!body || sig !== sign(body)) return null; try { return JSON.parse(Buffer.from(body, 'base64url').toString()); } catch { return null; } }
-function userFromReq(req) { const c = (req.headers.cookie || '').split(';').map(s => s.trim()).find(s => s.startsWith('hopeup=')); const t = readToken(c && c.slice(7)); return t && DB.users[t.email] ? t.email : null; }
+function userFromReq(req) { const c = (req.headers.cookie || '').split(';').map(s => s.trim()).find(s => s.startsWith('hopeup=')); const t = readToken(c && c.slice(7)); return t && Object.prototype.hasOwnProperty.call(DB.users, t.email) ? t.email : null; }
+// Accept only well-formed emails — also blocks prototype-polluting keys (__proto__, constructor).
+const EMAIL_RE = /^[^\s@"']{1,64}@[^\s@"']{1,255}\.[a-z]{2,}$/i;
+function validEmail(e) { return typeof e === 'string' && EMAIL_RE.test(e) && !['__proto__', 'constructor', 'prototype'].includes(e.toLowerCase()); }
+function hasUser(key) { return Object.prototype.hasOwnProperty.call(DB.users, key); }
 
 // ---------- course catalog from ../education ----------
 function readTitle(dir) {
@@ -177,9 +212,9 @@ const server = http.createServer(async (req, res) => {
   if (p === '/api/register' && req.method === 'POST') {
     if (!rateLimit(ip, 'register', 5, 600000)) return json(res, 429, { error: 'Too many attempts. Try again later.' });
     const { name, email, password } = await body(req);
-    if (!name || !email || !password || password.length < 6) return json(res, 400, { error: 'Name, email, and a 6+ char password required.' });
+    if (!name || !validEmail(email) || !password || String(password).length < 8) return json(res, 400, { error: 'Name, a valid email, and an 8+ character password are required.' });
     const key = email.toLowerCase();
-    if (DB.users[key]) return json(res, 409, { error: 'An account with that email already exists.' });
+    if (hasUser(key)) return json(res, 409, { error: 'An account with that email already exists.' });
     DB.users[key] = { name, email: key, handle: uniqueHandle(name || key), pw: hashPw(password), progress: [], xp: 0, joined: new Date().toISOString(), plan: 'student' };
     saveDB(DB);
     return json(res, 200, { ok: true }, { 'Set-Cookie': `hopeup=${makeToken(key)}; ${COOKIE}` });
@@ -187,8 +222,8 @@ const server = http.createServer(async (req, res) => {
   if (p === '/api/login' && req.method === 'POST') {
     if (!rateLimit(ip, 'login', 10, 600000)) return json(res, 429, { error: 'Too many attempts. Try again later.' });
     const { email, password } = await body(req); const key = (email || '').toLowerCase();
-    const u = DB.users[key];
-    if (!u || !checkPw(password, u.pw)) return json(res, 401, { error: 'Invalid email or password.' });
+    const u = hasUser(key) ? DB.users[key] : null;
+    if (!u || typeof password !== 'string' || !checkPw(password, u.pw)) return json(res, 401, { error: 'Invalid email or password.' });
     return json(res, 200, { ok: true }, { 'Set-Cookie': `hopeup=${makeToken(key)}; ${COOKIE}` });
   }
   if (p === '/api/logout') { return json(res, 200, { ok: true }, { 'Set-Cookie': `hopeup=; HttpOnly; Path=/; Max-Age=0${SECURE ? '; Secure' : ''}` }); }
@@ -370,6 +405,7 @@ const server = http.createServer(async (req, res) => {
   if (p === '/api/posts') {
     if (req.method === 'POST') {
       const email = userFromReq(req); if (!email) return json(res, 401, { error: 'not logged in' });
+      if (!rateLimit(ip, 'post', 20, 600000)) return json(res, 429, { error: 'Slow down a little.' });
       const b = await body(req); if (!b.text) return json(res, 400, { error: 'text required' });
       DB.posts.unshift({ id: id('P'), author: DB.users[email].name, text: String(b.text).slice(0, 2000), at: new Date().toISOString() });
       DB.posts = DB.posts.slice(0, 500); saveDB(DB);
@@ -501,6 +537,11 @@ function certHTML(c) {
   </div>
 </body></html>`;
 }
-function esc(s) { return (s || '').replace(/[<>&]/g, m => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[m])); }
-
-server.listen(PORT, () => console.log(`HOPEUP Learn-to-Earn on ${BASE_URL}  (${CATALOG.length} tracks)`));
+(async () => {
+  DB = await loadDB();
+  ensureCollections();
+  server.listen(PORT, () => console.log(`HOPEUP Learn-to-Earn on ${BASE_URL}  (${CATALOG.length} tracks) · store: ${SB_ENABLED ? 'Supabase (durable)' : 'local file'}`));
+  // persist last state on shutdown so a redeploy/restart never loses data
+  const bye = async () => { try { if (SB_ENABLED && _dirty) await flushDB(); } catch {} process.exit(0); };
+  process.on('SIGTERM', bye); process.on('SIGINT', bye);
+})();
