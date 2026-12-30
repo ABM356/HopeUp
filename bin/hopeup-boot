@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# HOPEUP animated boot banner (neon gradient sweep).
+txt=("H O P E U P" "security · learning · research OS")
+clear 2>/dev/null || true
+for i in $(seq 0 20); do
+  g=$((120 + i*6)); printf "\r\033[38;2;0;%s;160m%s\033[0m" "$g" "   ${txt[0]}   "; sleep 0.02
+done
+printf "\n\033[38;2;138;163;189m   %s\033[0m\n" "${txt[1]}"
+command -v cmatrix >/dev/null && timeout 1.2 cmatrix -b -u 9 2>/dev/null || true

@@ -15,7 +15,12 @@ usage(){
   hopeup engage new <client>                       start a pentest engagement
   hopeup engage scope                              show current engagement scope
   hopeup report build [engagement-dir]             render the report to PDF
-  hopeup tools [category]                          list installed toolset
+  hopeup menu                                      colorful dashboard / tool menu
+  hopeup term                                      split workbench (shell + AI pane)
+  hopeup ai-pane                                   interactive AI security assistant
+  hopeup theme [name|next|list]                    switch terminal color scheme
+  hopeup install <github-url|pip:|go:|apt:|name>   add any open-source tool
+  hopeup tools [category|installed]                list installed toolset
   hopeup scan [path]                               code review / vuln finding
   hopeup filescan <file>                           hidden-malware / stego analysis
   hopeup hl                                        colorize tool output (pipe into it)
@@ -56,10 +61,20 @@ case "${1:-}" in
     [ "${2:-}" = build ] && exec "$ROOT/engagements/report/build-report.sh" "${3:-$HOME/workspace/.current-engagement}"
     echo "usage: hopeup report build [engagement-dir]" ;;
   tools)
+    if [ "${2:-}" = installed ]; then
+      [ -f "$HOME/.hopeup/registry.txt" ] && cat "$HOME/.hopeup/registry.txt" || echo "No extra tools yet. Add one: hopeup install <github-url>"
+      exit 0
+    fi
     for l in "$ROOT/packages/"*.list; do
       [ -n "${2:-}" ] && [[ "$l" != *"$2"* ]] && continue
       printf "${C_P}%s${C_0}\n" "$(basename "$l" .list)"; grep -vE '^\s*(#|$)' "$l" | sed 's/^/  /'
     done ;;
+  menu)     exec hopeup-menu ;;
+  term)     exec hopeup-term ;;
+  ai-pane)  exec hopeup-ai-pane ;;
+  theme)    shift; exec hopeup-theme "$@" ;;
+  install)  shift; exec hopeup-install "$@" ;;
+  boot)     exec hopeup-boot ;;
   webaudit) shift; exec hopeup-webaudit "$@" ;;
   anon)     shift; exec hopeup-anon "$@" ;;
   hl)       shift; exec hopeup-highlight "$@" ;;

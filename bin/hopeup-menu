@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# HOPEUP menu — a colorful at-a-glance dashboard for the terminal.
+ROOT="${HOPEUP_ROOT:-$HOME/hopeup}"
+P='\033[38;2;0;229;160m'; M='\033[38;2;138;163;189m'; Y='\033[38;2;255;200;87m'; B='\033[38;2;79;195;247m'; Z='\033[0m'; BL='\033[1m'
+printf "${P}${BL}
+ ██╗  ██╗ ██████╗ ██████╗ ███████╗██╗   ██╗██████╗
+ ██║  ██║██╔═══██╗██╔══██╗██╔════╝██║   ██║██╔══██╗
+ ███████║██║   ██║██████╔╝█████╗  ██║   ██║██████╔╝
+ ██╔══██║██║   ██║██╔═══╝ ██╔══╝  ██║   ██║██╔═══╝
+ ██║  ██║╚██████╔╝██║     ███████╗╚██████╔╝██║
+ ╚═╝  ╚═╝ ╚═════╝ ╚═╝     ╚══════╝ ╚═════╝ ╚═╝${Z} ${M}security & learning OS${Z}\n\n"
+printf "${B}${BL}RECON${Z}      nmap  masscan  subfinder  amass  theHarvester  dnsx\n"
+printf "${B}${BL}WEB${Z}        ffuf  gobuster  sqlmap  nikto  nuclei  burpsuite  zaproxy\n"
+printf "${B}${BL}EXPLOIT${Z}    metasploit  searchsploit  impacket  netexec  responder\n"
+printf "${B}${BL}AD${Z}         bloodhound  kerbrute  certipy  ldapdomaindump\n"
+printf "${B}${BL}FORENSIC${Z}   volatility  binwalk  foremost  autopsy  yara\n"
+printf "${B}${BL}BLUE${Z}       suricata  zeek  wireshark  yara  clamav\n\n"
+printf "${Y}${BL}DO${Z}  hopeup term${M} (split+AI)${Z}   hopeup ai-pane   hopeup scan <path>   hopeup webaudit <url>\n"
+printf "${Y}${BL}GO${Z}  hopeup engage new <client>   hopeup report build   hopeup anon status\n"
+printf "${Y}${BL}UI${Z}  hopeup theme next${M} (cycle colors)${Z}   hopeup install <github-url>\n\n"
+if [ -f "$HOME/.hopeup/registry.txt" ]; then printf "${P}Your installed tools:${Z} "; paste -sd' ' "$HOME/.hopeup/registry.txt"; echo; fi

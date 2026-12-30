@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# HOPEUP tool integrator — add any open-source tool and register it.
+# Usage: hopeup install <github-url | pip:<pkg> | go:<module> | apt:<pkg> | <name>>
+set -euo pipefail
+TB="$HOME/.hopeup/tools"; BIN="$HOME/.local/bin"; REG="$HOME/.hopeup/registry.txt"
+mkdir -p "$TB" "$BIN" "$(dirname "$REG")"
+arg="${1:?usage: hopeup install <github-url|pip:pkg|go:module|apt:pkg|name>}"
+reg(){ echo "$1" >> "$REG"; echo "registered: $1"; }
+
+case "$arg" in
+  pip:*)  pipx install "${arg#pip:}" 2>/dev/null || pip install --user "${arg#pip:}"; reg "${arg#pip:} (pip)" ;;
+  go:*)   GOBIN="$BIN" go install "${arg#go:}@latest"; reg "${arg#go:} (go)" ;;
+  apt:*)  sudo apt-get update && sudo apt-get install -y "${arg#apt:}"; reg "${arg#apt:} (apt)" ;;
+  http*|git@*|*/*.git|github.com/*)
+    url="$arg"; [[ "$url" == github.com/* ]] && url="https://$url"
+    name="$(basename "$url" .git)"; dest="$TB/$name"
+    echo "cloning $url → $dest"; rm -rf "$dest"; git clone --depth 1 "$url" "$dest"
+    cd "$dest"
+    # auto-detect how to build/install
+    if [ -f requirements.txt ]; then python3 -m venv .venv && .venv/bin/pip install -r requirements.txt; fi
+    [ -f setup.py ] || [ -f pyproject.toml ] && pipx install . 2>/dev/null || true
+    [ -f go.mod ] && GOBIN="$BIN" go install ./... 2>/dev/null || true
+    [ -f Cargo.toml ] && cargo install --path . --root "$HOME/.local" 2>/dev/null || true
+    [ -f Makefile ] && make 2>/dev/null || true
+    [ -f package.json ] && npm install 2>/dev/null || true
+    # link obvious entrypoints
+    for f in "$name" "$name.py" "main.py" "$name.sh"; do
+      [ -f "$dest/$f" ] && { chmod +x "$dest/$f"; ln -sf "$dest/$f" "$BIN/$name"; break; }
+    done
+    reg "$name ($url)"
+    echo "Installed to $dest. If it has an entrypoint, it's linked as: $name" ;;
+  *) # a plain name — try apt, then pipx
+    sudo apt-get install -y "$arg" 2>/dev/null || pipx install "$arg" 2>/dev/null || { echo "Could not resolve '$arg'. Try a GitHub URL or pip:/go:/apt: prefix."; exit 1; }
+    reg "$arg" ;;
+esac
+echo "Run 'hopeup tools installed' to see your added tools."

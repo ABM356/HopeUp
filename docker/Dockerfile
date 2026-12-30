@@ -24,7 +24,7 @@ RUN apt-get update && apt-get -y upgrade && \
 # Lists are plain text, one package per line, '#' comments allowed.
 COPY packages/ /opt/hopeup/packages/
 RUN apt-get update && \
-    for list in core wireless network web exploitation forensics malware-analysis office purple-team code-review dev-science anonymity mobile active-directory browser; do \
+    for list in core wireless network web exploitation forensics malware-analysis office purple-team code-review dev-science anonymity mobile active-directory browser terminal; do \
         echo ">> installing $list"; \
         grep -vE '^\s*(#|$)' /opt/hopeup/packages/$list.list | xargs -r apt-get install -y --no-install-recommends; \
     done && \

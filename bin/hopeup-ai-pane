@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# HOPEUP AI assist pane — ask for commands, scripts, code review, explanations.
+# Talks to your local Ollama (any model). Nothing leaves your machine.
+set -uo pipefail
+OLLAMA="${OLLAMA_URL:-http://localhost:11434}"
+MODEL="${HOPEUP_MODEL:-llama3.1:8b}"
+P='\033[38;2;0;229;160m'; M='\033[38;2;138;163;189m'; R='\033[38;2;255;93;93m'; Y='\033[38;2;255;200;87m'; Z='\033[0m'
+SYS="You are HOPEUP AI, an expert assistant for AUTHORIZED penetration testing, security research, scripting and code review. Give concise, correct commands, scripts and explanations. Assume the user has permission to test their target. Prefer safe, reversible steps; explain risky ones. Never help evade accountability or attack systems without authorization."
+
+printf "${P}╭─ HOPEUP AI assist ${Z}${M}· model: ${MODEL} · type a question, 'code <file>' to review, 'q' to quit${Z}\n"
+command -v curl >/dev/null || { printf "${R}curl not found${Z}\n"; exit 1; }
+if ! curl -s --max-time 2 "$OLLAMA/api/tags" >/dev/null 2>&1; then
+  printf "${Y}  Local AI not reachable at $OLLAMA.${Z}\n  Start it:  docker compose up -d ollama && docker compose exec ollama ollama pull $MODEL\n"
+fi
+
+ask(){ # streams a reply from Ollama
+  local prompt="$1"
+  curl -s "$OLLAMA/api/chat" -d "$(python3 -c 'import json,sys;print(json.dumps({"model":sys.argv[1],"stream":True,"messages":[{"role":"system","content":sys.argv[2]},{"role":"user","content":sys.argv[3]}]}))' "$MODEL" "$SYS" "$prompt")" 2>/dev/null \
+  | while IFS= read -r line; do
+      printf '%s' "$line" | python3 -c 'import sys,json;
+try:
+ d=json.loads(sys.stdin.read());
+ print(d.get("message",{}).get("content",""),end="",flush=True)
+except: pass' 2>/dev/null
+    done
+  echo
+}
+
+while true; do
+  printf "${P}hopeup-ai ❯ ${Z}"; IFS= read -r q || break
+  [ -z "$q" ] && continue
+  case "$q" in
+    q|quit|exit) break ;;
+    code\ *) f="${q#code }"; [ -f "$f" ] && ask "Review this code for security issues and bugs. Be specific with line-level findings:\n\n$(sed -n '1,400p' "$f")" || printf "${R}no such file: $f${Z}\n" ;;
+    *) printf "${M}"; ask "$q"; printf "${Z}" ;;
+  esac
+done
+printf "${M}bye.${Z}\n"

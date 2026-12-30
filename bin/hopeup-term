@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# HOPEUP split workbench: left = shell, right = AI assist, bottom = quick tools.
+set -euo pipefail
+command -v tmux >/dev/null || { echo "tmux required (apt install tmux)"; exec "$SHELL"; }
+S=hopeup
+tmux has-session -t "$S" 2>/dev/null && exec tmux attach -t "$S"
+tmux new-session -d -s "$S" -n work
+tmux send-keys -t "$S:work" 'hopeup menu' C-m
+tmux split-window -h -t "$S:work" 'hopeup ai-pane'
+tmux split-window -v -t "$S:work.0" -p 25 'echo "Tools: nmap · ffuf · sqlmap · burpsuite · metasploit · bloodhound  |  hopeup tools <cat>"; exec $SHELL'
+tmux select-pane -t "$S:work.0"
+tmux set -t "$S" status-style 'bg=#06101f fg=#00E5A0'
+tmux set -t "$S" status-left ' #[bold]HOPEUP #[nobold]'
+tmux set -t "$S" status-right '#[fg=#8aa3bd]%H:%M · #(whoami)@#h '
+exec tmux attach -t "$S"

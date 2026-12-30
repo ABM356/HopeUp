@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# HOPEUP terminal theme switcher (kitty). Usage: hopeup theme [name|next|list]
+set -euo pipefail
+ROOT="${HOPEUP_ROOT:-$HOME/hopeup}"
+TDIR="$ROOT/config/terminal/themes"; CONF="$ROOT/config/terminal/kitty.conf"
+STATE="$HOME/.hopeup-theme"
+themes(){ ls "$TDIR" 2>/dev/null | sed 's/.conf$//'; }
+apply(){ local t="$1"; [ -f "$TDIR/$t.conf" ] || { echo "unknown theme: $t"; return 1; }
+  sed -i "s|^include themes/.*|include themes/$t.conf|" "$CONF" 2>/dev/null || true
+  echo "$t" > "$STATE"
+  # live-apply if running under kitty
+  command -v kitty >/dev/null && kitty @ set-colors -a "$TDIR/$t.conf" 2>/dev/null || true
+  echo "theme → $t"; }
+case "${1:-list}" in
+  list) themes ;;
+  next) cur="$(cat "$STATE" 2>/dev/null || echo neon-green)"
+        mapfile -t T < <(themes); n=${#T[@]}; i=0
+        for x in "${!T[@]}"; do [ "${T[$x]}" = "$cur" ] && i=$x; done
+        apply "${T[$(((i+1)%n))]}" ;;
+  *)    apply "$1" ;;
+esac
