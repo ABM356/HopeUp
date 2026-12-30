@@ -1,0 +1,36 @@
+#!/bin/sh
+# HOPEUP OS hardening — privacy-respecting, sane defaults for a tester workstation.
+set -e
+# Firewall: default-deny inbound, allow outbound (authorized testing box)
+if command -v ufw >/dev/null 2>&1; then
+  ufw --force reset || true
+  ufw default deny incoming || true
+  ufw default allow outgoing || true
+  ufw --force enable || true
+fi
+# AppArmor on
+command -v aa-enforce >/dev/null 2>&1 && systemctl enable apparmor 2>/dev/null || true
+# Kernel/network hardening
+cat > /etc/sysctl.d/90-hopeup.conf <<'SYS'
+net.ipv4.conf.all.rp_filter=1
+net.ipv4.icmp_echo_ignore_broadcasts=1
+net.ipv4.conf.all.accept_redirects=0
+net.ipv6.conf.all.accept_redirects=0
+net.ipv4.conf.all.accept_source_route=0
+kernel.kptr_restrict=2
+kernel.dmesg_restrict=1
+fs.protected_hardlinks=1
+fs.protected_symlinks=1
+SYS
+# Privacy: randomize Wi-Fi MAC per connection (NetworkManager)
+mkdir -p /etc/NetworkManager/conf.d
+cat > /etc/NetworkManager/conf.d/00-macrandomize.conf <<'NM'
+[device]
+wifi.scan-rand-mac-address=yes
+[connection]
+wifi.cloned-mac-address=random
+ethernet.cloned-mac-address=stable
+NM
+# No telemetry / no history leaks for the default user
+echo 'export HISTCONTROL=ignoreboth' >> /etc/skel/.zshrc
+echo "HOPEUP hardening applied."

@@ -1,0 +1,9 @@
+{
+  "logo": { "type": "builtin", "source": "kali", "color": { "1": "green" } },
+  "display": { "separator": "  " },
+  "modules": [
+    { "type": "custom", "format": "\u001b[38;5;49m HOPEUP OS — authorized testing only\u001b[0m" },
+    "break", "os", "kernel", "shell", "terminal", "cpu", "memory", "disk", "localip",
+    { "type": "custom", "format": "\u001b[2m hopeup sheet <topic> · ai \"question\" · hack (split dashboard)\u001b[0m" }
+  ]
+}

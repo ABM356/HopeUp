@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Run once to enable the offline AI assistant. Needs network for this one step.
+set -e
+MODEL="${HOPEUP_AI_MODEL:-llama3.2:3b}"
+echo "Pulling local AI model: $MODEL (stays on this machine)…"
+command -v ollama >/dev/null || { echo "Ollama not found"; exit 1; }
+sudo systemctl enable --now ollama 2>/dev/null || ollama serve &>/dev/null &
+sleep 2
+ollama pull "$MODEL"
+echo "✅ Local AI ready.  Try:  hopeup-ai \"how do I kerberoast?\""

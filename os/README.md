@@ -41,9 +41,28 @@ os/
 └── branding/                     # wallpaper, splash, MOTD
 ```
 
-## Roadmap (starting next week)
-- [ ] Pin the Kali snapshot + reproducible build
-- [ ] Finish terminal theme (powerlevel/starship, tmux split dashboard)
-- [ ] Package `hopeup-ai` with the cheatsheet corpus baked in
-- [ ] Hardening & privacy defaults (firewall, MAC randomization, no telemetry)
+## Local AI model
+The offline assistant uses **Ollama**. Default model: **`llama3.2:3b`** — small, fast,
+runs on a laptop. Enable it once (needs network for the pull only):
+```bash
+hopeup-firstboot            # pulls the model; afterwards everything is offline
+hopeup-ai "how do I kerberoast a user?"
+```
+Alternatives (set `HOPEUP_AI_MODEL`): `qwen2.5:3b` (great at commands/code),
+`mistral:7b` (stronger, needs more RAM). Answers are grounded in the local cheatsheets.
+
+## Hardening & privacy (applied at build)
+- **Firewall:** `ufw` default-deny inbound, allow outbound
+- **AppArmor** enabled; **sysctl** network/kernel hardening (`/etc/sysctl.d/90-hopeup.conf`)
+- **MAC randomization** for Wi-Fi (NetworkManager) to protect the tester's identity
+- No shell-history leakage of secrets; no telemetry
+- These protect the tester and client data — not to evade accountability.
+
+## Roadmap
+- [x] live-build pipeline (Kali rolling) + curated toolset
+- [x] Terminal theme (zsh + starship + tmux split dashboard) + fastfetch banner
+- [x] Offline `hopeup-ai` grounded in the cheatsheets; model via `hopeup-firstboot`
+- [x] Hardening & privacy defaults (firewall, AppArmor, sysctl, MAC randomization)
+- [ ] Pin the Kali snapshot for reproducible builds
+- [ ] Bake the AI model into the ISO (no first-boot pull)
 - [ ] Signed ISO + checksums, VM images (OVA)

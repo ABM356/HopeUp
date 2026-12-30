@@ -147,16 +147,25 @@ input,textarea,select{font-family:inherit;font-size:15px}
 .tutor__in input:focus{outline:none;border-color:var(--p)}
 .tutor__in .btn{padding:9px 16px}
 
-/* ===== animated background orbs ===== */
-#fx{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none;opacity:.9}
-.bg-orbs{position:fixed;inset:0;z-index:-2;overflow:hidden;pointer-events:none}
-.bg-orbs span{position:absolute;border-radius:50%;filter:blur(70px);opacity:.33;will-change:transform}
-.bg-orbs span:nth-child(1){width:46vw;height:46vw;left:-10vw;top:-12vw;background:radial-gradient(circle,#6d5efc,transparent 70%);animation:orb1 26s ease-in-out infinite}
-.bg-orbs span:nth-child(2){width:38vw;height:38vw;right:-8vw;top:18vh;background:radial-gradient(circle,#18c6b5,transparent 70%);animation:orb2 32s ease-in-out infinite}
-.bg-orbs span:nth-child(3){width:34vw;height:34vw;left:30vw;bottom:-14vw;background:radial-gradient(circle,#ff7ac6,transparent 70%);animation:orb3 29s ease-in-out infinite}
-@keyframes orb1{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(8vw,6vh) scale(1.15)}}
-@keyframes orb2{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(-7vw,9vh) scale(1.1)}}
-@keyframes orb3{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(5vw,-7vh) scale(1.18)}}
+/* ===== galaxy background: starfield canvas + drifting nebula clouds ===== */
+body{background:radial-gradient(1200px 800px at 75% -10%,#161033 0%,transparent 55%),
+     radial-gradient(1000px 900px at 10% 110%,#0a1f2e 0%,transparent 55%),
+     linear-gradient(180deg,#05060f 0%,#070a16 100%)}
+#fx{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
+/* slow-rotating milky-way band */
+.bg-orbs{position:fixed;inset:-20%;z-index:-2;overflow:hidden;pointer-events:none}
+.bg-orbs::before{content:"";position:absolute;inset:-30%;background:
+  conic-gradient(from 0deg at 50% 50%,transparent 0deg,rgba(109,94,252,.10) 60deg,transparent 140deg,rgba(24,198,181,.08) 220deg,transparent 300deg);
+  filter:blur(40px);animation:spin 120s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.bg-orbs span{position:absolute;border-radius:50%;filter:blur(80px);opacity:.4;will-change:transform,opacity}
+.bg-orbs span:nth-child(1){width:48vw;height:48vw;left:-12vw;top:-14vw;background:radial-gradient(circle,#7b4dff,transparent 70%);animation:orb1 34s ease-in-out infinite}
+.bg-orbs span:nth-child(2){width:40vw;height:40vw;right:-10vw;top:14vh;background:radial-gradient(circle,#18c6b5,transparent 70%);animation:orb2 42s ease-in-out infinite}
+.bg-orbs span:nth-child(3){width:38vw;height:38vw;left:28vw;bottom:-16vw;background:radial-gradient(circle,#ff5db1,transparent 70%);animation:orb3 38s ease-in-out infinite}
+@keyframes orb1{0%,100%{transform:translate(0,0) scale(1);opacity:.4}50%{transform:translate(9vw,7vh) scale(1.2);opacity:.6}}
+@keyframes orb2{0%,100%{transform:translate(0,0) scale(1);opacity:.35}50%{transform:translate(-8vw,10vh) scale(1.15);opacity:.55}}
+@keyframes orb3{0%,100%{transform:translate(0,0) scale(1);opacity:.3}50%{transform:translate(6vw,-8vh) scale(1.22);opacity:.5}}
+@media(prefers-reduced-motion:reduce){.bg-orbs::before,.bg-orbs span{animation:none}}
 
 /* ===== lesson slide deck ===== */
 .deck{display:flex;flex-direction:column;min-height:300px}

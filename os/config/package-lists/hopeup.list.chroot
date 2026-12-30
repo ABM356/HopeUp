@@ -20,5 +20,7 @@ aircrack-ng
 wireshark tshark tcpdump zeek suricata
 # Privacy (protect tester + client data)
 tor torsocks proxychains4 macchanger
+# Hardening / privacy / UX
+ufw apparmor apparmor-utils network-manager fastfetch
 # Local AI runtime
 # (ollama is installed via firstboot hook, not apt)

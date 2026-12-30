@@ -48,8 +48,10 @@ cp -r "${HERE}/../education"                      config/includes.chroot/opt/hop
 # branding
 install -D -m644 "${HERE}/branding/motd"         config/includes.chroot/etc/motd
 
-# first-boot hook (sets zsh default, pulls the local AI model once if online)
-install -D -m755 "${HERE}/config/hooks/live/0100-hopeup.hook.chroot" config/hooks/live/0100-hopeup.hook.chroot 2>/dev/null || true
+# chroot hooks (provisioning + hardening)
+for hook in "${HERE}"/config/hooks/live/*.hook.chroot; do
+  [ -e "$hook" ] && install -D -m755 "$hook" "config/hooks/live/$(basename "$hook")"
+done
 
 echo "==> Building image (this takes a while and needs lots of disk + network)"
 lb build 2>&1 | tee "${HERE}/build-${DATE}.log"
