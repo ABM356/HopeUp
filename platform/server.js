@@ -119,6 +119,36 @@ const CONTENT = loadJSON('content.json', {});
 const RESOURCES = loadJSON('resources.json', { cheatsheets: {}, links: [] });
 const SCHEDULE = loadJSON('schedule.json', []);
 
+// ---------- AI tutor: lightweight retrieval over course content + cheatsheets ----------
+// No external API — answers are grounded in the bundled material, so it works offline/free.
+const STOP = new Set('the a an of to in for and or is are how do i can you what with on at my your it this that use using get set run from into be as'.split(' '));
+function tokens(s) { return String(s).toLowerCase().match(/[a-z0-9+#.]{2,}/g) || []; }
+const TUTOR = (() => {
+  const secs = [];
+  const add = (title, body, source) => { if (body && body.trim()) secs.push({ title, body: body.trim(), source, terms: tokens(title + ' ' + body) }); };
+  // cheatsheets split by "## heading" so answers are focused
+  for (const [name, md] of Object.entries(RESOURCES.cheatsheets || {})) {
+    const parts = String(md).split(/\n(?=##\s)/);
+    for (const part of parts) { const h = (part.match(/^#+\s*(.+)/) || [, name])[1]; add(`${name} — ${h}`, part, `Resources · ${name}`); }
+  }
+  // module lessons
+  for (const [mid, c] of Object.entries(CONTENT || {})) add(`Lesson ${mid}`, (c.readme || '') + '\n' + (c.lab || ''), `Lesson · ${mid}`);
+  return secs;
+})();
+function tutorAnswer(q) {
+  const qt = tokens(q).filter(t => !STOP.has(t));
+  if (!qt.length) return { answer: "Ask me about any step — recon, scanning, exploitation, privilege escalation, Active Directory, reporting… e.g. “how do I crack an NTLM hash?”", sources: [] };
+  const scored = TUTOR.map(s => {
+    const set = new Set(s.terms); let score = 0;
+    for (const t of qt) { if (set.has(t)) score += 1; if (s.title.toLowerCase().includes(t)) score += 2; }
+    return { s, score };
+  }).filter(x => x.score > 0).sort((a, b) => b.score - a.score).slice(0, 2);
+  if (!scored.length) return { answer: "I couldn't find that in the course material yet. Try the Resources cheatsheets, or rephrase — e.g. “privilege escalation on Linux”, “SMB enumeration”, “write a report”.", sources: [] };
+  const top = scored[0].s;
+  const body = top.body.length > 1400 ? top.body.slice(0, 1400) + '\n…' : top.body;
+  return { answer: body, sources: scored.map(x => x.s.source), title: top.title };
+}
+
 // ---------- XP / level ----------
 const XP_PER_MODULE = 100;
 function levelFor(xp) { return Math.floor(Math.sqrt(xp / 100)) + 1; }
@@ -215,7 +245,7 @@ const server = http.createServer(async (req, res) => {
     if (!name || !validEmail(email) || !password || String(password).length < 8) return json(res, 400, { error: 'Name, a valid email, and an 8+ character password are required.' });
     const key = email.toLowerCase();
     if (hasUser(key)) return json(res, 409, { error: 'An account with that email already exists.' });
-    DB.users[key] = { name, email: key, handle: uniqueHandle(name || key), pw: hashPw(password), progress: [], xp: 0, joined: new Date().toISOString(), plan: 'student' };
+    DB.users[key] = { name, email: key, handle: uniqueHandle(name || key), pw: hashPw(password), progress: [], xp: 0, notes: {}, joined: new Date().toISOString(), plan: 'student' };
     saveDB(DB);
     return json(res, 200, { ok: true }, { 'Set-Cookie': `hopeup=${makeToken(key)}; ${COOKIE}` });
   }
@@ -239,6 +269,23 @@ const server = http.createServer(async (req, res) => {
   if (p === '/api/catalog') return json(res, 200, { tracks: CATALOG });
   if (p === '/api/module') { const mid = url.searchParams.get('id') || ''; return json(res, 200, CONTENT[mid] || { readme: '', lab: '' }); }
   if (p === '/api/resources') return json(res, 200, RESOURCES);
+  if (p === '/api/tutor' && req.method === 'POST') {
+    if (!rateLimit(ip, 'tutor', 40, 600000)) return json(res, 429, { error: 'Slow down a little.' });
+    const { q } = await body(req);
+    return json(res, 200, tutorAnswer(String(q || '').slice(0, 500)));
+  }
+  if (p === '/api/notes') {
+    const email = userFromReq(req); if (!email) return json(res, 401, { error: 'not logged in' });
+    const u = DB.users[email]; if (!u.notes) u.notes = {};
+    if (req.method === 'POST') {
+      const b = await body(req); const mid = String(b.id || '').slice(0, 120);
+      if (!mid) return json(res, 400, { error: 'module id required' });
+      u.notes[mid] = String(b.text || '').slice(0, 20000); saveDB(DB);
+      return json(res, 200, { ok: true });
+    }
+    const mid = url.searchParams.get('id') || '';
+    return json(res, 200, { text: u.notes[mid] || '' });
+  }
   if (p === '/api/schedule') return json(res, 200, { sessions: SCHEDULE, discord: DISCORD_URL && !DISCORD_URL.includes('your-invite') ? DISCORD_URL : '' });
   if (p === '/api/curriculum') return json(res, 200, curriculum());
 

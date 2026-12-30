@@ -1,21 +1,34 @@
-# Cheatsheet — Recon (passive → active). Authorized targets only.
-
-## Subdomains
+# Cheatsheet — Reconnaissance (passive → active). Authorized targets only.
 ```bash
-subfinder -d example.com -silent | tee subs.txt
-amass enum -passive -d example.com | tee -a subs.txt
-sort -u subs.txt -o subs.txt
+export DOMAIN=example.com
 ```
-## Live hosts
+## 1. Passive (no packets to target)
 ```bash
-cat subs.txt | httpx -silent -status-code -title | tee live.txt
+whois $DOMAIN
+dig +short $DOMAIN ; dig +short mx $DOMAIN ; dig +short txt $DOMAIN
+curl -s "https://crt.sh/?q=%25.$DOMAIN&output=json" | jq -r '.[].name_value' | sort -u   # certs → subdomains
 ```
-## Tech fingerprint
+Google dorks (paste in browser):
+```
+site:$DOMAIN -www          |  filetype:pdf site:$DOMAIN
+intitle:"index of" site:$DOMAIN  |  inurl:admin site:$DOMAIN
+```
+## 2. Subdomain discovery
 ```bash
-whatweb -a 3 https://example.com
+subfinder -d $DOMAIN -silent | tee subs.txt
+amass enum -passive -d $DOMAIN | tee -a subs.txt
+sort -u subs.txt -o subs.txt ; wc -l subs.txt
 ```
-## DNS
+## 3. Which subdomains are alive
 ```bash
-dig +short example.com ; dig +short mx example.com
-host -t txt example.com
+cat subs.txt | httpx -silent -status-code -title -tech-detect | tee live.txt
 ```
+## 4. Fingerprint the tech
+```bash
+whatweb -a 3 https://$DOMAIN
+```
+## 5. People / emails (OSINT, for authorized phishing assessments)
+```bash
+theHarvester -d $DOMAIN -b bing,crtsh,duckduckgo
+```
+**Next:** `hopeup sheet enumeration`

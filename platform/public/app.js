@@ -141,6 +141,29 @@ async function renderLesson(mid) {
     const r = await api('/api/complete', { method: 'POST', body: JSON.stringify({ moduleId: mid }) });
     if (r.ok) { await refreshMe(); if (r.cert) toast(`🎉 Certificate earned: ${t.title}! Code ${r.cert.code}`); btn.textContent = '✓ Completed'; btn.disabled = true; }
   };
+  // notes — load + autosave to the account
+  const notes = document.getElementById('lessonNotes'), ns = document.getElementById('noteState');
+  (async () => { const r = await api('/api/notes?id=' + encodeURIComponent(mid)); notes.value = r.text || ''; })();
+  let nt = null;
+  notes.oninput = () => { ns.textContent = 'saving…'; clearTimeout(nt); nt = setTimeout(async () => {
+    await api('/api/notes', { method: 'POST', body: JSON.stringify({ id: mid, text: notes.value }) }); ns.textContent = '✓ saved'; setTimeout(() => ns.textContent = '', 1500);
+  }, 700); };
+  // AI tutor
+  wireTutor(document.getElementById('tutorForm'), document.getElementById('tutorQ'), document.getElementById('tutorLog'));
+}
+
+function wireTutor(form, input, log) {
+  if (!form) return;
+  const add = (text, who) => { const d = document.createElement('div'); d.className = 'tutor__msg tutor__msg--' + who; if (who === 'bot') d.innerHTML = md(text); else d.textContent = text; log.appendChild(d); log.scrollTop = log.scrollHeight; return d; };
+  form.onsubmit = async e => {
+    e.preventDefault(); const q = input.value.trim(); if (!q) return; input.value = '';
+    add(q, 'you'); const thinking = add('…', 'bot');
+    try {
+      const r = await api('/api/tutor', { method: 'POST', body: JSON.stringify({ q }) });
+      thinking.innerHTML = md(r.answer || 'No answer.') + (r.sources && r.sources.length ? `<div class="tutor__src">📚 ${esc(r.sources.join(' · '))}</div>` : '');
+    } catch { thinking.textContent = 'Tutor unavailable right now.'; }
+    log.scrollTop = log.scrollHeight;
+  };
 }
 
 async function renderResources() {
@@ -153,6 +176,7 @@ async function renderResources() {
   document.querySelectorAll('[data-cheat]').forEach(el => el.onclick = () => { cv.hidden = false; cv.innerHTML = md(R.cheatsheets[el.dataset.cheat]); cv.scrollIntoView({ behavior: 'smooth' }); });
   document.getElementById('links').innerHTML = (R.links || []).map(l =>
     `<a class="certcard" href="${esc(l.u)}" target="_blank" rel="noopener"><div><b>${esc(l.t)}</b><div class="muted">${esc(l.d)}</div></div><span class="btn btn--ghost">Open ↗</span></a>`).join('');
+  wireTutor(document.getElementById('tutorForm'), document.getElementById('tutorQ'), document.getElementById('tutorLog'));
 }
 
 function toast(msg) {

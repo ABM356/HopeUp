@@ -10,7 +10,7 @@ usage(){
   banner; hr
   cat <<USAGE
   hopeup learn [status|list|open <track/module>]   learning tracks & progress
-  hopeup cheat <topic>                             copy-paste command cheatsheets
+  hopeup sheet <topic>                             copy-paste command cheatsheets (A→Z)
   hopeup ai                                        local AI endpoints & models
   hopeup engage new <client>                       start a pentest engagement
   hopeup engage scope                              show current engagement scope
@@ -42,10 +42,10 @@ case "${1:-}" in
       check)  exec hopeup-learn-check "${3:---all}" ;;
       status) echo "Run: hopeup learn check <track/module>  (or --all)" ;;
     esac ;;
-  cheat)
+  cheat|sheet)
     t="${2:-}"; f="$ROOT/education/cheatsheets/${t}.md"
-    [ -f "$f" ] && { command -v batcat >/dev/null && batcat "$f" || cat "$f"; } \
-                || { echo "Cheatsheets:"; ls "$ROOT/education/cheatsheets/" | sed 's/.md$//'; } ;;
+    [ -f "$f" ] && { command -v glow >/dev/null && glow -p "$f" || { command -v batcat >/dev/null && batcat "$f" || cat "$f"; }; } \
+                || { echo "Cheatsheets (hopeup sheet <name>):"; ls "$ROOT/education/cheatsheets/" | sed 's/.md$//' | sed 's/^/  /'; } ;;
   ai)
     printf "  Chat UI  ${C_P}http://localhost:3000${C_0}\n  API      http://localhost:11434\n"
     command -v ollama >/dev/null && ollama list 2>/dev/null || echo "  (start the stack: docker compose up -d)" ;;

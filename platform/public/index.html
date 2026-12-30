@@ -85,7 +85,11 @@
         <div class="card"><h4>🧪 Lab</h4><div id="lessonLab" class="md"></div></div>
         <div class="card"><h4>✅ Complete</h4><p class="muted">Finish the lab, then mark it done to earn XP.</p>
           <button class="btn btn--solid" id="lessonDone" style="width:100%">Mark complete</button></div>
-        <div class="card"><h4>🤖 AI tutor</h4><p class="muted">Stuck? In the HOPEUP terminal run <code>hopeup ai-pane</code> and ask.</p></div>
+        <div class="card"><h4>📝 My notes <span id="noteState" class="muted" style="font-weight:400;font-size:12px"></span></h4>
+          <textarea id="lessonNotes" placeholder="Jot your notes, commands, flags… saved automatically to your account." rows="6"></textarea></div>
+        <div class="card tutor"><h4>🤖 AI tutor</h4>
+          <div id="tutorLog" class="tutor__log"><div class="tutor__msg tutor__msg--bot">Ask me anything about this topic — e.g. “how do I enumerate SMB?” or “crack an NTLM hash”.</div></div>
+          <form id="tutorForm" class="tutor__in"><input id="tutorQ" placeholder="Ask the tutor…" autocomplete="off"><button class="btn btn--solid">Ask</button></form></div>
       </aside>
     </div>
   </section>
@@ -94,6 +98,9 @@
 <template id="tpl-resources">
   <section>
     <div class="dash__head card"><div><h2>📚 Resources</h2><p class="muted">Cheatsheets, methodology, and curated reading — copy-paste ready.</p></div></div>
+    <div class="card tutor" style="margin-bottom:18px"><h4>🤖 Ask the AI tutor</h4>
+      <div id="tutorLog" class="tutor__log"><div class="tutor__msg tutor__msg--bot">Ask about any technique and I’ll pull the exact commands from the cheatsheets — e.g. “kerberoasting”, “LFI to RCE”, “privesc sudo”.</div></div>
+      <form id="tutorForm" class="tutor__in"><input id="tutorQ" placeholder="Ask the tutor…" autocomplete="off"><button class="btn btn--solid">Ask</button></form></div>
     <h3>Cheatsheets</h3><div id="cheats" class="tracks"></div>
     <div id="cheatView" class="card md" hidden style="margin:14px 0"></div>
     <h3>Essential links</h3><div id="links" class="certs"></div>
