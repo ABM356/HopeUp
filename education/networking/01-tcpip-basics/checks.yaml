@@ -1,5 +1,8 @@
 module: networking/01-tcpip-basics
 checks:
-  - id: done
-    description: Module attempted
-    test: "true"
+  - id: has-ip
+    description: You can read your interface config
+    test: "ip a >/dev/null 2>&1 || ifconfig >/dev/null 2>&1"
+  - id: dns
+    description: DNS resolution works
+    test: "getent hosts example.com >/dev/null 2>&1 || nslookup example.com >/dev/null 2>&1"

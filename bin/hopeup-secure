@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# HOPEUP secure — harden & anonymize the box. Shows the plan by default;
+# pass --apply to actually run. Individual modules: hopeup secure <module> --apply
+set -uo pipefail
+P='\033[38;2;0;229;160m'; Y='\033[38;2;255;200;87m'; R='\033[38;2;255;93;93m'; M='\033[38;2;138;163;189m'; Z='\033[0m'
+APPLY=0; for a in "$@"; do [ "$a" = "--apply" ] && APPLY=1; done
+run(){ printf "  ${M}%s${Z}\n" "$*"; [ "$APPLY" = 1 ] && sudo bash -c "$*"; }
+head(){ printf "\n${P}▸ %s${Z}\n" "$1"; }
+
+m_firewall(){ head "Firewall (deny inbound, allow outbound)"
+  run "ufw --force reset"; run "ufw default deny incoming"; run "ufw default allow outgoing"
+  run "ufw allow out 53,80,443/tcp"; run "ufw --force enable"; }
+
+m_kernel(){ head "Kernel / sysctl hardening"
+  for s in \
+    "net.ipv4.conf.all.rp_filter=1" "net.ipv4.conf.all.accept_redirects=0" \
+    "net.ipv4.conf.all.send_redirects=0" "net.ipv4.icmp_echo_ignore_broadcasts=1" \
+    "net.ipv4.tcp_syncookies=1" "kernel.randomize_va_space=2" \
+    "kernel.kptr_restrict=2" "kernel.dmesg_restrict=1" "fs.protected_symlinks=1"; do
+    run "sysctl -w $s"; done
+  run "sysctl -p"; }
+
+m_ssh(){ head "SSH hardening (if sshd present)"
+  run "sed -i 's/^#\?PermitRootLogin.*/PermitRootLogin no/' /etc/ssh/sshd_config"
+  run "sed -i 's/^#\?PasswordAuthentication.*/PasswordAuthentication no/' /etc/ssh/sshd_config"
+  run "systemctl reload ssh 2>/dev/null || true"; }
+
+m_fail2ban(){ head "fail2ban (brute-force protection)"
+  run "apt-get install -y fail2ban"; run "systemctl enable --now fail2ban"; }
+
+m_mac(){ head "MAC address randomization (your own NICs)"
+  for i in $(ls /sys/class/net 2>/dev/null | grep -vE '^(lo|docker|veth)'); do
+    run "ip link set $i down && macchanger -r $i && ip link set $i up"; done; }
+
+m_dns(){ head "DNS over Tor (anonymous resolution)"
+  run "apt-get install -y tor"
+  run "grep -q 'DNSPort 5353' /etc/tor/torrc || echo 'DNSPort 5353' >> /etc/tor/torrc"
+  run "systemctl restart tor"
+  printf "  ${M}set resolver → 127.0.0.1#5353 (NetworkManager/systemd-resolved)${Z}\n"; }
+
+m_killswitch(){ head "VPN kill-switch (block all non-VPN traffic)"
+  run "ufw default deny outgoing"; run "ufw allow out on tun0"; run "ufw allow out 1194/udp"
+  printf "  ${Y}note: only traffic through tun0/VPN leaves once a VPN is up${Z}\n"; }
+
+m_disk(){ head "Disk encryption (guidance — manual)"
+  printf "  ${M}Full-disk: install with LUKS enabled, or for a new disk:${Z}\n"
+  printf "  ${M}  cryptsetup luksFormat /dev/sdX ; cryptsetup open /dev/sdX secure${Z}\n"
+  printf "  ${M}Verify existing: lsblk -o NAME,FSTYPE | grep crypto_LUKS${Z}\n"; }
+
+case "${1:-all}" in
+  firewall) m_firewall;; kernel) m_kernel;; ssh) m_ssh;; fail2ban) m_fail2ban;;
+  mac) m_mac;; dns) m_dns;; killswitch) m_killswitch;; disk) m_disk;;
+  all|--apply)
+    printf "${P}HOPEUP hardening plan${Z} %s\n" "$([ "$APPLY" = 1 ] && echo '(APPLYING)' || echo '(dry-run — add --apply to execute)')"
+    m_firewall; m_kernel; m_ssh; m_fail2ban; m_mac; m_dns; m_disk
+    printf "\n${P}Anonymity:${Z} hopeup anon status | run <cmd> | vpn <file>\n";;
+  *) echo "usage: hopeup secure [all|firewall|kernel|ssh|fail2ban|mac|dns|killswitch|disk] [--apply]";;
+esac

@@ -1,5 +1,5 @@
 module: osint/01-footprinting
 checks:
-  - id: done
-    description: Module attempted
-    test: "true"
+  - id: notes
+    description: You wrote subs.txt during the lab
+    test: "test -f subs.txt || test -f \"$HOME/subs.txt\""

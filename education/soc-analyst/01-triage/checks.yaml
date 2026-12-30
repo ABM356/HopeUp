@@ -1,5 +1,5 @@
 module: soc-analyst/01-triage
 checks:
-  - id: done
-    description: Module attempted
-    test: "true"
+  - id: logs
+    description: You can read system logs
+    test: "journalctl --no-pager -n1 >/dev/null 2>&1 || test -r /var/log/auth.log"

@@ -1,5 +1,8 @@
 module: programming/01-python-for-hackers
 checks:
-  - id: done
-    description: Module attempted
-    test: "true"
+  - id: python
+    description: Python 3 available
+    test: "python3 --version >/dev/null 2>&1"
+  - id: script
+    description: You created ~/recon.py
+    test: "test -f \"$HOME/recon.py\""

@@ -29,6 +29,7 @@ usage(){
   hopeup update                                    update HOPEUP + tools (like Kali)
   hopeup webaudit <url>                            OWASP-aligned web test (authorized)
   hopeup anon [status|run <cmd>|vpn <f>]           privacy routing (Tor/VPN)
+  hopeup secure [module] [--apply]                 harden & anonymize the box
 USAGE
   hr
 }
@@ -77,6 +78,7 @@ case "${1:-}" in
   boot)     exec hopeup-boot ;;
   webaudit) shift; exec hopeup-webaudit "$@" ;;
   anon)     shift; exec hopeup-anon "$@" ;;
+  secure)   shift; exec hopeup-secure "$@" ;;
   hl)       shift; exec hopeup-highlight "$@" ;;
   view)     shift; exec hopeup-view "$@" ;;
   shot)     shift; exec hopeup-shot "$@" ;;
