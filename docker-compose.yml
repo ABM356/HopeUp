@@ -1,0 +1,66 @@
+# HOPEUP — full stack in one command:  ./start.sh   (or: docker compose up -d)
+# Brings up local AI + the marketing site + the Academy/Bug-Hunter platform + VS Code.
+# The heavy Kali workbench image lives in docker/ (run it separately when you want the box).
+name: hopeup
+
+services:
+  ollama:
+    image: ollama/ollama:latest
+    container_name: hopeup-ollama
+    volumes: [ollama-models:/root/.ollama]
+    ports: ["11434:11434"]
+    restart: unless-stopped
+
+  ai-studio:                      # Open WebUI — chat/projects/voice workspace
+    image: ghcr.io/open-webui/open-webui:main
+    container_name: hopeup-ai-studio
+    depends_on: [ollama]
+    environment:
+      - OLLAMA_BASE_URL=http://ollama:11434
+      - WEBUI_NAME=HOPEUP AI Studio
+    volumes: [openwebui-data:/app/backend/data]
+    ports: ["3000:8080"]
+    restart: unless-stopped
+
+  website:                        # marketing site + recon pane + AI proxy
+    image: node:20-alpine
+    container_name: hopeup-website
+    working_dir: /app
+    command: node server/ai-proxy.js
+    environment:
+      - PORT=8088
+      - OLLAMA_URL=http://ollama:11434
+      - MODEL=${HOPEUP_MODEL:-llama3.1:8b}
+    volumes: ["./website:/app:ro"]
+    ports: ["8088:8088"]
+    depends_on: [ollama]
+    restart: unless-stopped
+
+  platform:                       # Academy + Bug Hunter + community
+    image: node:20-alpine
+    container_name: hopeup-platform
+    working_dir: /app
+    command: node server.js
+    environment:
+      - PORT=8090
+      - BASE_URL=${HOPEUP_BASE_URL:-http://localhost:8090}
+      - HOPEUP_SECRET=${HOPEUP_SECRET:-please-change-me}
+      - STRIPE_SECRET_KEY=${STRIPE_SECRET_KEY:-}
+      - STRIPE_PRICE_PRO=${STRIPE_PRICE_PRO:-}
+      - DISCORD_URL=${DISCORD_URL:-}
+    volumes: ["./platform:/app", "./education:/education:ro"]
+    ports: ["8090:8090"]
+    restart: unless-stopped
+
+  code-server:                    # VS Code in the browser
+    image: codercom/code-server:latest
+    container_name: hopeup-code
+    environment:
+      - "PASSWORD=${CODE_PASSWORD:-changeme}"
+    volumes: ["./:/home/coder/hopeup"]
+    ports: ["8080:8080"]
+    restart: unless-stopped
+
+volumes:
+  ollama-models:
+  openwebui-data:

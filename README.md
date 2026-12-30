@@ -6,6 +6,16 @@
 
 ---
 
+
+## Run the whole platform (one command)
+
+```bash
+git clone https://github.com/ABM356/HopeUp && cd HopeUp
+./start.sh
+```
+Brings up the website, the Academy + Bug-Hunter platform, AI Studio, local AI, and VS Code.
+Full walkthrough: [FIRST-RUN.md](FIRST-RUN.md). Security notes: [docs/hardening.md](docs/hardening.md).
+
 ## What HOPEUP is
 
 HOPEUP is not written from scratch — that would take years and buy you nothing. It is a **reproducible customization of Kali Linux**: a defined set of packages, theming, local AI, a dev environment, and an education layer, all built from version-controlled config so anyone can rebuild the exact same image.
