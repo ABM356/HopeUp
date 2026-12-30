@@ -37,6 +37,10 @@ function userFromReq(req) { const c = (req.headers.cookie || '').split(';').map(
 function readTitle(dir) {
   try { const r = fs.readFileSync(path.join(dir, 'README.md'), 'utf8'); const m = r.match(/^#\s*(.+)/m); return m ? m[1].replace(/^Track\s*[—-]\s*/i, '').replace(/^Module \d+\s*[—-]\s*/i, '').trim() : path.basename(dir); } catch { return path.basename(dir); }
 }
+function readLevel(dir) {
+  try { const r = fs.readFileSync(path.join(dir, 'README.md'), 'utf8'); const m = r.match(/Level:\s*(beginner|intermediate|advanced)/i); return m ? m[1].toLowerCase() : null; } catch { return null; }
+}
+function curriculum() { try { return JSON.parse(fs.readFileSync(path.join(EDU, 'curriculum.json'), 'utf8')); } catch { return { levels: [], paths: [] }; } }
 function catalog() {
   const tracks = [];
   let dirs = []; try { dirs = fs.readdirSync(EDU, { withFileTypes: true }).filter(d => d.isDirectory()); } catch {}
@@ -44,7 +48,7 @@ function catalog() {
     if (d.name === 'cheatsheets') continue;
     const tdir = path.join(EDU, d.name);
     const mods = fs.readdirSync(tdir, { withFileTypes: true }).filter(x => x.isDirectory())
-      .map(x => ({ id: `${d.name}/${x.name}`, title: readTitle(path.join(tdir, x.name)) }));
+      .map(x => ({ id: `${d.name}/${x.name}`, title: readTitle(path.join(tdir, x.name)), level: readLevel(path.join(tdir, x.name)) }));
     tracks.push({ id: d.name, title: readTitle(tdir), modules: mods });
   }
   return tracks.filter(t => t.modules.length);
@@ -106,6 +110,7 @@ const server = http.createServer(async (req, res) => {
     return json(res, 200, { name: u.name, email: u.email, xp: u.xp, level: levelFor(u.xp), plan: u.plan, progress: u.progress, certs });
   }
   if (p === '/api/catalog') return json(res, 200, { tracks: CATALOG });
+  if (p === '/api/curriculum') return json(res, 200, curriculum());
 
   if (p === '/api/complete' && req.method === 'POST') {
     const email = userFromReq(req); if (!email) return json(res, 401, { error: 'not logged in' });
@@ -169,7 +174,7 @@ function certHTML(c) {
   .sig{border-top:1px solid #ffffff33;padding-top:6px;min-width:220px;text-align:center}
 </style></head><body>
   <div class="cert">
-    <div class="top"><div class="brand">▲ HOPEUP<span></span></div><div class="seal">VERIFIED</div></div>
+    <div class="top"><img src="/logo.svg" alt="HOPEUP" style="height:54px"><div class="seal">VERIFIED</div></div>
     <h1>Certificate of Completion</h1>
     <div class="for">This certifies that</div>
     <div class="name">${esc(c.name)}</div>

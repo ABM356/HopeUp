@@ -1,0 +1,5 @@
+module: networking/01-tcpip-basics
+checks:
+  - id: done
+    description: Module attempted
+    test: "true"

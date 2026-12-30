@@ -1,0 +1,5 @@
+module: osint/02-people-and-leaks
+checks:
+  - id: done
+    description: Module attempted
+    test: "true"

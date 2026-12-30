@@ -20,6 +20,7 @@ function renderNav() {
 
 async function route(where, arg) {
   if (!CAT) CAT = (await api('/api/catalog')).tracks;
+  if (!window.PATHS) window.PATHS = (await api('/api/curriculum')).paths;
   view.innerHTML = '';
   if (where === 'home') return renderHome();
   if (where === 'login' || where === 'register') return renderAuth(where);
@@ -30,7 +31,7 @@ async function route(where, arg) {
 function renderHome() {
   view.appendChild(tpl('home'));
   const wrap = document.getElementById('homeTracks');
-  wrap.innerHTML = CAT.map(t => `<a class="track" data-nav="login"><span class="track__n">${t.modules.length}</span><h3>${t.title}</h3><p class="muted">${t.modules.length} module${t.modules.length>1?'s':''}</p></a>`).join('');
+  wrap.innerHTML = (window.PATHS||[]).map(pth => `<a class="track" data-nav="register"><span class="track__n" style="font-size:30px">${pth.icon}</span><h3>${pth.title}</h3><p class="muted">${pth.blurb}</p><p class="muted" style="margin-top:6px;font-size:12px">${pth.tracks.length} tracks</p></a>`).join('');
 }
 
 function renderAuth(mode) {

@@ -1,0 +1,5 @@
+module: soc-analyst/03-incident-response
+checks:
+  - id: done
+    description: Module attempted
+    test: "true"

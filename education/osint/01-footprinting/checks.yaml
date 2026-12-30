@@ -1,0 +1,5 @@
+module: osint/01-footprinting
+checks:
+  - id: done
+    description: Module attempted
+    test: "true"

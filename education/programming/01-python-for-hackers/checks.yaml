@@ -1,0 +1,5 @@
+module: programming/01-python-for-hackers
+checks:
+  - id: done
+    description: Module attempted
+    test: "true"
