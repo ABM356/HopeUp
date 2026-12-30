@@ -24,5 +24,7 @@ wireshark tshark tcpdump suricata
 tor torsocks proxychains4 macchanger
 # Hardening / privacy / UX
 ufw apparmor apparmor-utils network-manager fastfetch
+# VM guest tools — auto-resize the desktop to the QEMU/SPICE window
+spice-vdagent xserver-xorg-video-qxl qemu-guest-agent
 # Local AI runtime
 # (ollama is installed via firstboot hook, not apt)

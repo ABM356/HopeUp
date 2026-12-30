@@ -10,8 +10,11 @@ SIZE="${VM_DISK_SIZE:-30G}"; RAM="${VM_RAM:-4096}"
 command -v qemu-img >/dev/null || { echo "Install qemu-utils"; exit 1; }
 echo "==> Creating qcow2 disk (${SIZE})"
 qemu-img create -f qcow2 "${OUT}/${NAME}.qcow2" "${SIZE}"
-echo "    Boot/install with:"
-echo "    qemu-system-x86_64 -enable-kvm -m ${RAM} -cdrom '${ISO}' -drive file='${OUT}/${NAME}.qcow2',if=virtio -boot d"
+echo "    Boot/install with (widescreen, auto-resizes to the window):"
+echo "    qemu-system-x86_64 -enable-kvm -m ${RAM} -smp 2 \\"
+echo "      -device qxl-vga,xres=1280,yres=720 -display gtk,grab-on-hover=off \\"
+echo "      -cdrom '${ISO}' -drive file='${OUT}/${NAME}.qcow2',if=virtio -boot d"
+echo "    Or just:  ./run-vm.sh"
 
 if command -v VBoxManage >/dev/null; then
   echo "==> Building VirtualBox OVA"
