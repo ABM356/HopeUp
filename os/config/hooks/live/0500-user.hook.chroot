@@ -1,0 +1,11 @@
+#!/bin/sh
+# Enable the HOPEUP brand-credentials service so the live user is hopeup/hopeup.
+set -e
+
+chmod 0755 /usr/local/sbin/hopeup-enforce-user 2>/dev/null || true
+
+if command -v systemctl >/dev/null 2>&1; then
+    systemctl enable hopeup-user.service 2>/dev/null || true
+fi
+
+echo "HOPEUP brand-credentials service enabled (live user: hopeup/hopeup)."

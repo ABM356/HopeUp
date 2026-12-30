@@ -67,8 +67,13 @@ class Wallpaper(Gtk.Window):
         self.set_skip_taskbar_hint(True)
         self.set_skip_pager_hint(True)
         self.set_accept_focus(False)
-        self.set_type_hint(Gdk.WindowTypeHint.DESKTOP)
+        self.set_focus_on_map(False)
+        # NOTE: a DESKTOP-type window stacks *below* xfdesktop, whose static
+        # wallpaper then hides the animation. Use a normal, always-below,
+        # click-through window instead: it renders above the static backdrop
+        # but under every app window — a true live wallpaper.
         self.set_keep_below(True)
+        self.connect("realize", self._on_realize)
         try:
             self.stick()
         except Exception:
@@ -98,10 +103,17 @@ class Wallpaper(Gtk.Window):
         GLib.timeout_add(int(1000 / max(8, FPS)), self._tick)
 
         self.show_all()
+
+    def _on_realize(self, *_):
+        # Make the whole window click-through so the desktop still works,
+        # and keep it pinned to the bottom of the stack (above the backdrop).
         try:
-            self.get_window().lower()
+            win = self.get_window()
+            region = cairo.Region()  # empty input region = clicks pass through
+            win.input_shape_combine_region(region, 0, 0)
         except Exception:
             pass
+        self.set_keep_below(True)
 
     # ---- asset builders -----------------------------------------------------
     def _load_base(self):

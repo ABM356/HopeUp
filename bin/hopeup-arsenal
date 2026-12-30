@@ -1,0 +1,152 @@
+#!/usr/bin/env bash
+# HOPEUP Arsenal — the colorful, risk-tiered A→Z offensive-security catalog.
+# Every entry is tagged by operational impact so you always know how "loud"
+# and how consequential a tool is before you run it. Authorized targets only.
+#
+#   hopeup arsenal                 full catalog, A→Z, grouped by phase
+#   hopeup arsenal <search>        filter by tool, phase, or keyword
+#   hopeup arsenal --tier critical show only one risk tier
+#   hopeup arsenal --phases        just the kill-chain phase legend
+#
+set -uo pipefail
+
+# ---- truecolor palette ------------------------------------------------------
+e(){ printf '\033[%sm' "$1"; }
+R=$(e 0); B=$(e 1); D=$(e 2); I=$(e 3)
+TEAL=$(e '38;2;25;230;200'); VIO=$(e '38;2;124;77;255'); BLU=$(e '38;2;45;124;255')
+WHT=$(e '38;2;224;236;247'); GRY=$(e '38;2;120;140;165')
+# risk tiers
+T_CRIT=$(e '38;2;255;86;86');  T_HIGH=$(e '38;2;255;150;60')
+T_MED=$(e '38;2;240;210;70');  T_LOW=$(e '38;2;70;220;130')
+T_SOV=$(e '38;2;170;120;255'); T_RECON=$(e '38;2;90;180;255')
+
+badge(){ # $1 tier -> colored fixed-width badge
+  case "$1" in
+    CRIT)  printf '%s[ CRITICAL ]%s' "$T_CRIT" "$R";;
+    HIGH)  printf '%s[   HIGH   ]%s' "$T_HIGH" "$R";;
+    MED)   printf '%s[  MEDIUM  ]%s' "$T_MED" "$R";;
+    LOW)   printf '%s[   LOW    ]%s' "$T_LOW" "$R";;
+    SOV)   printf '%s[SOVEREIGN ]%s' "$T_SOV" "$R";;
+    RECON) printf '%s[  RECON   ]%s' "$T_RECON" "$R";;
+  esac
+}
+
+# ---- catalog ----------------------------------------------------------------
+# Format per line:  PHASE|TIER|tool|one-line description|example command
+# PHASE order defines kill-chain grouping; within a phase entries sort A→Z.
+read -r -d '' CATALOG <<'DATA' || true
+RECON|RECON|amass|Map a target's external attack surface (subdomains, ASNs).|amass enum -d $TARGET
+RECON|RECON|dnsx|Fast DNS resolution & record probing.|echo $TARGET | dnsx -a -resp
+RECON|RECON|recon-ng|Full OSINT recon framework with modules.|recon-ng
+RECON|RECON|subfinder|Passive subdomain discovery from many sources.|subfinder -d $TARGET
+RECON|RECON|theharvester|Emails, hosts & names from public sources.|theHarvester -d $TARGET -b all
+RECON|RECON|whois|Registration & ownership lookup.|whois $TARGET
+RECON|LOW|httpx|Probe live web hosts, titles, tech, status.|echo $TARGET | httpx -title -tech-detect
+RECON|LOW|whatweb|Fingerprint web technologies.|whatweb $TARGET
+ENUM|MED|feroxbuster|Recursive content/dir brute-forcing.|feroxbuster -u https://$TARGET
+ENUM|MED|ffuf|Fast web fuzzer (dirs, vhosts, params).|ffuf -u https://$TARGET/FUZZ -w /usr/share/wordlists/dirb/common.txt
+ENUM|MED|gobuster|Directory, DNS & vhost brute-forcer.|gobuster dir -u https://$TARGET -w /usr/share/wordlists/dirb/common.txt
+ENUM|MED|nikto|Web server misconfig & known-vuln scan.|nikto -h https://$TARGET
+ENUM|MED|nmap|The core port/service/OS scanner.|nmap -sC -sV -oA scan $TARGET
+ENUM|HIGH|masscan|Internet-scale, very fast port scanner (loud).|masscan $TARGET -p1-65535 --rate 1000
+ENUM|HIGH|rustscan|Ultra-fast port sweep, pipes into nmap.|rustscan -a $TARGET -- -sC -sV
+ENUM|MED|wfuzz|Flexible web content & parameter fuzzer.|wfuzz -w list.txt https://$TARGET/FUZZ
+WEB|HIGH|burpsuite|Intercepting proxy & web app testing suite.|burpsuite &
+WEB|CRIT|sqlmap|Detect & exploit SQL injection, dump DBs.|sqlmap -u "https://$TARGET/?id=1" --batch
+WEB|HIGH|zaproxy|OWASP ZAP web app scanner/proxy.|zaproxy &
+EXPLOIT|CRIT|hydra|Online brute-force of login services.|hydra -l admin -P rockyou.txt $TARGET ssh
+EXPLOIT|CRIT|metasploit|Exploitation framework & payloads.|msfconsole -q
+EXPLOIT|CRIT|searchsploit|Offline Exploit-DB search.|searchsploit apache 2.4
+CREDS|CRIT|hashcat|GPU password-hash cracking.|hashcat -m 1000 hashes.txt rockyou.txt
+CREDS|CRIT|john|CPU password-hash cracking (John the Ripper).|john --wordlist=rockyou.txt hashes.txt
+AD|CRIT|bloodhound-python|Collect AD data for attack-path analysis.|bloodhound-python -d $TARGET -u user -p pass -c all
+AD|CRIT|impacket|Toolkit of AD/Windows protocol attacks.|impacket-secretsdump $TARGET/user:pass@dc
+AD|CRIT|netexec|Sweep & own networks over SMB/WinRM/etc (nxc).|nxc smb $TARGET -u user -p pass
+AD|HIGH|responder|Poison LLMNR/NBT-NS to capture hashes.|responder -I eth0
+WIRELESS|HIGH|aircrack-ng|Wi-Fi auditing & WPA handshake cracking.|aircrack-ng capture.cap -w rockyou.txt
+C2|CRIT|netcat|Raw TCP/UDP listener & reverse-shell catcher.|nc -lvnp 4444
+C2|HIGH|socat|Advanced relays, tunnels & shells.|socat TCP-LISTEN:4444,reuseaddr -
+BLUE|LOW|suricata|IDS/IPS — watch & detect network attacks.|suricata -i eth0
+BLUE|LOW|tcpdump|Capture & inspect packets from the CLI.|tcpdump -i eth0 -w cap.pcap
+BLUE|LOW|wireshark|Deep interactive packet analysis.|wireshark &
+SOVEREIGN|SOV|macchanger|Randomize your MAC address (blend in).|hopeup anon  # or: macchanger -r eth0
+SOVEREIGN|SOV|proxychains4|Route any tool through Tor/proxies.|proxychains4 nmap -sT $TARGET
+SOVEREIGN|SOV|tor|Anonymize traffic over the Tor network.|hopeup anon run "curl ifconfig.me"
+DATA
+# phase display order + titles
+declare -A PHASE_TITLE=(
+  [RECON]="Recon & OSINT" [ENUM]="Scanning & Enumeration" [WEB]="Web Application"
+  [EXPLOIT]="Exploitation" [CREDS]="Credential Attacks" [AD]="Active Directory / Windows"
+  [WIRELESS]="Wireless" [C2]="Access & C2" [BLUE]="Blue Team / Monitoring"
+  [SOVEREIGN]="Sovereignty & Anonymity"
+)
+PHASE_ORDER="RECON ENUM WEB EXPLOIT CREDS AD WIRELESS C2 BLUE SOVEREIGN"
+
+print_legend(){
+  printf '  %s  high-impact, can break things / hard to undo\n' "$(badge CRIT)"
+  printf '  %s  active attack, clearly detectable\n'             "$(badge HIGH)"
+  printf '  %s  enumeration & scanning, moderately loud\n'       "$(badge MED)"
+  printf '  %s  light-touch probing\n'                           "$(badge LOW)"
+  printf '  %s  passive, no packets to target\n'                 "$(badge RECON)"
+  printf '  %s  protect your identity & traffic\n'               "$(badge SOV)"
+}
+
+header(){
+  printf '%s%s⚡ HOPEUP ARSENAL%s  %sA→Z offensive toolkit · risk-tiered%s\n' "$B" "$TEAL" "$R" "$GRY" "$R"
+  printf '%s%s%s\n' "$GRY" "──────────────────────────────────────────────────────────────" "$R"
+}
+footer(){
+  printf '%s%s%s\n' "$GRY" "──────────────────────────────────────────────────────────────" "$R"
+  printf '  %sSet a scope first:%s  %sexport TARGET=host-you-are-authorized-for%s\n' "$I$GRY" "$R" "$WHT" "$R"
+  printf "  %sAsk the AI for the exact command:%s  %shopeup do \"find web vulns\"%s\n" "$I$GRY" "$R" "$TEAL" "$R"
+  printf '  %s⚠ Authorized testing only. HOPEUP refuses unauthorized or illegal use.%s\n' "$T_HIGH" "$R"
+}
+
+row(){ # tier tool desc example
+  local tier="$1" tool="$2" desc="$3" ex="$4"
+  printf '  %s  %s%-16s%s %s%s%s\n' "$(badge "$tier")" "$B$WHT" "$tool" "$R" "$GRY" "$desc" "$R"
+  printf '                 %s$%s %s%s%s\n' "$D$GRY" "$R" "$TEAL" "$ex" "$R"
+}
+
+FILTER="${*:-}"; TIER_ONLY=""
+if [ "${1:-}" = "--phases" ]; then header; print_legend; exit 0; fi
+if [ "${1:-}" = "--tier" ]; then TIER_ONLY="$(printf '%s' "${2:-}" | tr a-z A-Z)"; FILTER=""; fi
+
+header
+[ -z "$FILTER$TIER_ONLY" ] && { print_legend; printf '\n'; }
+
+shown=0
+for phase in $PHASE_ORDER; do
+  # collect matching lines for this phase
+  block="$(printf '%s\n' "$CATALOG" | awk -F'|' -v p="$phase" '$1==p')"
+  [ -z "$block" ] && continue
+  out=""
+  while IFS='|' read -r ph tier tool desc ex; do
+    [ -z "$tool" ] && continue
+    # tier filter
+    if [ -n "$TIER_ONLY" ]; then
+      case "$TIER_ONLY" in
+        CRITICAL) [ "$tier" = CRIT ] || continue;;
+        HIGH)     [ "$tier" = HIGH ] || continue;;
+        MEDIUM)   [ "$tier" = MED ]  || continue;;
+        LOW)      [ "$tier" = LOW ]  || continue;;
+        SOVEREIGN|ANON) [ "$tier" = SOV ] || continue;;
+        RECON)    [ "$tier" = RECON ] || continue;;
+        *) : ;;
+      esac
+    fi
+    # text filter
+    if [ -n "$FILTER" ]; then
+      printf '%s %s %s %s' "$tool" "$desc" "$phase" "$tier" | grep -qi -- "$FILTER" || continue
+    fi
+    out+="$(row "$tier" "$tool" "$desc" "$ex")"$'\n'
+    shown=$((shown+1))
+  done < <(printf '%s\n' "$block" | sort -t'|' -k3,3)
+  [ -z "$out" ] && continue
+  printf '%s%s▸ %s%s\n' "$B" "$VIO" "${PHASE_TITLE[$phase]}" "$R"
+  printf '%s' "$out"
+  printf '\n'
+done
+
+[ "$shown" = 0 ] && printf '  %sNo matches for "%s".%s\n\n' "$GRY" "$FILTER$TIER_ONLY" "$R"
+footer

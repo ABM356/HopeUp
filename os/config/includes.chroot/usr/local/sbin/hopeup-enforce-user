@@ -1,0 +1,33 @@
+#!/bin/sh
+# HOPEUP brand credentials for the LIVE session: user "hopeup" / pass "hopeup".
+# Runs once per live boot, before the greeter. Installed systems keep their own
+# credentials (this exits early when not booted as a live image).
+set -e
+
+# Only touch credentials on a live boot; never on an installed/persistent system.
+if ! grep -q 'boot=live' /proc/cmdline 2>/dev/null; then
+    exit 0
+fi
+
+U=hopeup
+
+# Ensure the user exists (live-config normally creates it from username=hopeup).
+if ! id "$U" >/dev/null 2>&1; then
+    useradd -m -s /usr/bin/zsh -c "HOPEUP" "$U" 2>/dev/null || true
+fi
+
+# Brand password + shell.
+echo "${U}:hopeup" | chpasswd 2>/dev/null || true
+usermod -s /usr/bin/zsh "$U" 2>/dev/null || true
+
+# Useful groups for a security workstation (only those that exist).
+for g in sudo adm dialout cdrom floppy audio video plugdev netdev \
+         bluetooth wireshark kaboxer docker vboxsf; do
+    getent group "$g" >/dev/null 2>&1 && usermod -aG "$g" "$U" 2>/dev/null || true
+done
+
+# Passwordless sudo for the live brand user (demo-OS convenience).
+echo "${U} ALL=(ALL) NOPASSWD:ALL" > /etc/sudoers.d/hopeup
+chmod 440 /etc/sudoers.d/hopeup
+
+exit 0

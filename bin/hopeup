@@ -2,16 +2,47 @@
 # HOPEUP control CLI — the friendly front door.
 set -euo pipefail
 ROOT="${HOPEUP_ROOT:-/opt/hopeup}"
-C_P='\033[38;2;0;229;160m'; C_R='\033[38;2;255;93;93m'; C_M='\033[38;2;91;122;153m'; C_0='\033[0m'
-hr(){ printf "${C_M}%s${C_0}\n" "────────────────────────────────────────────"; }
-banner(){ printf "${C_P}HOPEUP${C_0} ${C_M}· security & learning OS${C_0}\n"; }
+C_P='\033[38;2;25;230;200m'; C_R='\033[38;2;255;86;86m'; C_M='\033[38;2;120;140;165m'
+C_V='\033[38;2;124;77;255m'; C_W='\033[38;2;224;236;247m'; C_B='\033[1m'; C_0='\033[0m'
+hr(){ printf "${C_M}%s${C_0}\n" "──────────────────────────────────────────────────────────────"; }
+banner(){ printf "${C_B}${C_P}⚡ HOPEUP${C_0} ${C_M}· secure · anonymous · authorized · security OS${C_0}\n"; }
+
+# Branded landing dashboard (shown when you just type: hopeup)
+dashboard(){
+  banner; hr
+  printf "  ${C_B}${C_W}START HERE${C_0}\n"
+  printf "    ${C_P}hopeup arsenal${C_0}        ${C_M}colorful A→Z toolkit, risk-tiered (critical→low)${C_0}\n"
+  printf "    ${C_P}hopeup do${C_0} ${C_M}\"goal\"${C_0}      ${C_M}AI writes the exact command for your goal${C_0}\n"
+  printf "    ${C_P}hopeup ai${C_0} ${C_M}\"question\"${C_0}  ${C_M}offline AI tutor (nothing leaves the box)${C_0}\n"
+  printf "    ${C_P}hopeup learn${C_0}          ${C_M}guided tracks, labs & XP${C_0}\n"
+  printf "    ${C_P}hopeup sheet${C_0} ${C_M}<topic>${C_0}  ${C_M}copy-paste cheatsheets${C_0}\n"
+  hr
+  printf "  ${C_B}${C_W}ENGAGE (authorized)${C_0}\n"
+  printf "    ${C_P}hopeup engage new${C_0} ${C_M}<client>${C_0}   ${C_P}hopeup webaudit${C_0} ${C_M}<url>${C_0}    ${C_P}hopeup report build${C_0}\n"
+  printf "    ${C_P}hopeup anon${C_0} ${C_M}run <cmd>${C_0}        ${C_P}hopeup secure${C_0} ${C_M}--apply${C_0}       ${C_P}hopeup scan${C_0} ${C_M}<path>${C_0}\n"
+  hr
+  printf "  ${C_M}Set your scope:${C_0}  ${C_W}export TARGET=host-you-are-authorized-for${C_0}\n"
+  printf "  ${C_P}hopeup help${C_0} ${C_M}for the full command list${C_0}\n"
+}
+
+# AI "lead" command: describe a goal, get back one exact command.
+hopeup_do(){
+  local intent="$*"
+  [ -z "$intent" ] && { printf "usage: ${C_P}hopeup do${C_0} \"what you want to accomplish\"\n"; return 1; }
+  local tgt="${TARGET:-<set TARGET first>}"
+  printf "${C_M}# goal:${C_0} %s   ${C_M}# target:${C_0} %s\n" "$intent" "$tgt"
+  hopeup-ai "Output ONLY the single best shell command (no prose, no markdown, no backticks) for AUTHORIZED penetration testing of target '$tgt' to accomplish: $intent"
+}
 
 usage(){
   banner; hr
   cat <<USAGE
+  hopeup                                           branded dashboard (start here)
+  hopeup arsenal [search|--tier <t>]               colorful A→Z toolkit, risk-tiered
+  hopeup do "<goal>"                               AI writes the exact command for a goal
   hopeup learn [status|list|open <track/module>]   learning tracks & progress
   hopeup sheet <topic>                             copy-paste command cheatsheets (A→Z)
-  hopeup ai                                        local AI endpoints & models
+  hopeup ai "<question>"                            offline AI tutor / endpoints & models
   hopeup engage new <client>                       start a pentest engagement
   hopeup engage scope                              show current engagement scope
   hopeup report build [engagement-dir]             render the report to PDF
@@ -35,6 +66,10 @@ USAGE
 }
 
 case "${1:-}" in
+  ""|dash|dashboard) dashboard ;;
+  help|-h|--help)    usage ;;
+  arsenal|az)   shift; exec hopeup-arsenal "$@" ;;
+  do|ask|suggest) shift; hopeup_do "$@" ;;
   learn)
     case "${2:-status}" in
       list)   find "$ROOT/education" -name README.md | sed "s|$ROOT/education/||;s|/README.md||" | grep / | sort ;;

@@ -48,7 +48,7 @@ lb config \
   --iso-application "HOPEUP OS" \
   --iso-publisher "HOPEUP" \
   --iso-volume "HOPEUP-OS-${VER}" \
-  --bootappend-live "boot=live components quiet splash"
+  --bootappend-live "boot=live components quiet splash username=hopeup user-fullname=HOPEUP hostname=hopeup"
 
 # Inject the Kali archive signing key into the chroot BEFORE apt update runs,
 # so signature verification works even though only debian-archive-keyring is
@@ -76,7 +76,10 @@ install -D -m644 "${HERE}/terminal/zshrc"         config/includes.chroot/etc/ske
 install -D -m644 "${HERE}/terminal/tmux.conf"     config/includes.chroot/etc/skel/.tmux.conf
 install -D -m644 "${HERE}/terminal/starship.toml" config/includes.chroot/etc/skel/.config/starship.toml
 install -D -m755 "${HERE}/ai/hopeup-ai"           config/includes.chroot/usr/local/bin/hopeup-ai
-install -D -m755 "${HERE}/../bin/hopeup"          config/includes.chroot/usr/local/bin/hopeup
+# install the whole HOPEUP command suite (hopeup + all hopeup-* helpers)
+for f in "${HERE}"/../bin/hopeup*; do
+  [ -f "$f" ] && install -D -m755 "$f" "config/includes.chroot/usr/local/bin/$(basename "$f")"
+done
 cp -r "${HERE}/../education"                       config/includes.chroot/opt/hopeup 2>/dev/null || true
 install -D -m644 "${HERE}/branding/motd"          config/includes.chroot/etc/motd
 
@@ -97,6 +100,13 @@ install -D -m644 "${HERE}/branding/wallpaper.png"          "${PLY}/background.pn
 # Live animated galaxy wallpaper (nebula drift + flying stars)
 install -D -m755 "${HERE}/live-wallpaper/hopeup-live-wallpaper" \
   config/includes.chroot/usr/local/bin/hopeup-live-wallpaper
+
+# HOPEUP boot-menu background (GRUB + isolinux) — replaces the Kali/Debian menu
+# art. Image-only override: boot logic is untouched, so this cannot break boot.
+for ldr in grub-pc grub-efi isolinux; do
+  install -D -m644 "${HERE}/branding/boot-splash.png"     "config/bootloaders/${ldr}/splash.png"
+done
+install -D -m644 "${HERE}/branding/boot-splash-640.png"   "config/bootloaders/isolinux/splash.png" 2>/dev/null || true
 
 # pass the chosen AI model into the build-time bake hook
 mkdir -p config/includes.chroot/etc/hopeup

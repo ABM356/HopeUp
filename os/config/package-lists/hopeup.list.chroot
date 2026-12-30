@@ -1,7 +1,8 @@
 # HOPEUP OS package set — authorized security testing, learning & defense.
 # Desktop + base
 kali-desktop-xfce
-zsh tmux git curl wget vim neovim jq ripgrep fzf bat
+zsh zsh-syntax-highlighting zsh-autosuggestions grc
+tmux git curl wget vim neovim jq ripgrep fzf bat
 fonts-firacode fonts-powerline
 # Recon / scanning
 nmap masscan rustscan dnsutils whois theharvester recon-ng

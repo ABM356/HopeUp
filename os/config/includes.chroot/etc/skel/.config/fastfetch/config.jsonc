@@ -1,9 +1,28 @@
 {
-  "logo": { "type": "builtin", "source": "kali", "color": { "1": "green" } },
-  "display": { "separator": "  " },
+  "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
+  "logo": {
+    "type": "file-raw",
+    "source": "/etc/hopeup/logo.txt",
+    "padding": { "top": 1, "right": 3 }
+  },
+  "display": {
+    "separator": "  ",
+    "color": { "keys": "#19e6c8", "title": "#7c4dff" }
+  },
   "modules": [
-    { "type": "custom", "format": "\u001b[38;5;49m HOPEUP OS — authorized testing only\u001b[0m" },
-    "break", "os", "kernel", "shell", "terminal", "cpu", "memory", "disk", "localip",
-    { "type": "custom", "format": "\u001b[2m hopeup sheet <topic> · ai \"question\" · hack (split dashboard)\u001b[0m" }
+    { "type": "title", "color": { "user": "#19e6c8", "host": "#7c4dff" } },
+    { "type": "separator", "string": "─" },
+    { "type": "os", "key": "OS" },
+    { "type": "kernel", "key": "Kernel" },
+    { "type": "host", "key": "Device" },
+    { "type": "uptime", "key": "Uptime" },
+    { "type": "packages", "key": "Packages" },
+    { "type": "shell", "key": "Shell" },
+    { "type": "terminal", "key": "Terminal" },
+    { "type": "cpu", "key": "CPU" },
+    { "type": "memory", "key": "Memory" },
+    { "type": "localip", "key": "Network" },
+    "break",
+    { "type": "custom", "format": "\u001b[38;2;25;230;200mType  hopeup  for the command dashboard  ·  authorized testing only\u001b[0m" }
   ]
 }

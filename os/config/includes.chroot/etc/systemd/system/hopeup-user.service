@@ -1,0 +1,13 @@
+[Unit]
+Description=HOPEUP brand credentials (live session)
+After=live-config.service systemd-user-sessions.service
+Before=lightdm.service display-manager.service
+ConditionKernelCommandLine=boot=live
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/hopeup-enforce-user
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
