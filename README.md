@@ -14,7 +14,7 @@ git clone https://github.com/ABM356/HopeUp && cd HopeUp
 ./start.sh
 ```
 Brings up the website, the Academy + Bug-Hunter platform, AI Studio, local AI, and VS Code.
-Full walkthrough: [FIRST-RUN.md](FIRST-RUN.md). Security notes: [docs/hardening.md](docs/hardening.md).
+Full walkthrough: [FIRST-RUN.md](FIRST-RUN.md). Go live: [DEPLOY.md](DEPLOY.md). Security notes: [docs/hardening.md](docs/hardening.md).
 
 ## What HOPEUP is
 

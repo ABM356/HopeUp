@@ -138,6 +138,7 @@ const server = http.createServer(async (req, res) => {
     const certs = Object.values(DB.certs).filter(c => c.email === email);
     return json(res, 200, { name: u.name, email: u.email, xp: u.xp, level: levelFor(u.xp), plan: u.plan, progress: u.progress, certs });
   }
+  if (p === '/healthz') return json(res, 200, { ok: true, service: 'hopeup-platform', users: Object.keys(DB.users).length });
   if (p === '/api/catalog') return json(res, 200, { tracks: CATALOG });
   if (p === '/api/curriculum') return json(res, 200, curriculum());
 

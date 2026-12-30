@@ -1,0 +1,11 @@
+# VPS deploy with automatic HTTPS. Replace the domains, then: caddy run
+# Marketing site:
+hopeup.example.com {
+    root * /srv/hopeup/website
+    file_server
+    try_files {path} /index.html
+}
+# Academy + Bug Hunter (the app):
+app.hopeup.example.com {
+    reverse_proxy 127.0.0.1:8090
+}

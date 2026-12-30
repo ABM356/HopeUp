@@ -1,0 +1,27 @@
+# Deploy on Fly.io:  fly launch --copy-config --dockerfile deploy/Dockerfile ; fly volumes create hopeup_data --size 1 ; fly deploy
+app = "hopeup-platform"
+primary_region = "iad"
+
+[build]
+  dockerfile = "deploy/Dockerfile"
+
+[env]
+  PORT = "8090"
+
+[http_service]
+  internal_port = 8090
+  force_https = true
+  auto_stop_machines = true
+  auto_start_machines = true
+
+[[mounts]]
+  source = "hopeup_data"
+  destination = "/app/data"
+
+[checks]
+  [checks.health]
+    port = 8090
+    type = "http"
+    path = "/healthz"
+    interval = "30s"
+    timeout = "4s"

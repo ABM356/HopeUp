@@ -1,0 +1,33 @@
+# One-click deploy on Render: https://render.com → New → Blueprint → point at this repo
+services:
+  - type: web
+    name: hopeup-platform
+    runtime: docker
+    dockerfilePath: ./deploy/Dockerfile
+    dockerContext: .
+    healthCheckPath: /healthz
+    disk:                     # persists accounts, certs, programs, submissions
+      name: hopeup-data
+      mountPath: /app/data
+      sizeGB: 1
+    envVars:
+      - key: BASE_URL
+        sync: false           # set to your Render URL after first deploy
+      - key: HOPEUP_SECRET
+        generateValue: true
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: STRIPE_PRICE_PRO
+        sync: false
+      - key: DISCORD_URL
+        sync: false
+
+  - type: web                 # marketing site (static)
+    name: hopeup-website
+    runtime: static
+    buildCommand: ""
+    staticPublishPath: ./website
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
