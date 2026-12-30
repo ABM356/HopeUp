@@ -17,7 +17,9 @@ bloodhound.py netexec impacket-scripts responder
 # Wireless (authorized)
 aircrack-ng
 # Blue team / forensics / monitoring
-wireshark tshark tcpdump zeek suricata
+# (zeek omitted: its kali-rolling build pins libc6 (< 2.38), uninstallable on
+#  current Kali. suricata + wireshark/tshark + tcpdump cover network monitoring.)
+wireshark tshark tcpdump suricata
 # Privacy (protect tester + client data)
 tor torsocks proxychains4 macchanger
 # Hardening / privacy / UX
