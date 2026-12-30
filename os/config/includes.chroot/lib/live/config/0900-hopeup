@@ -1,0 +1,48 @@
+#!/bin/sh
+# HOPEUP live-config hook — runs at every live boot, AFTER live-config's own
+# user-setup and BEFORE the display manager. This is the one point where we can
+# force the brand credentials without live-config clobbering them afterwards.
+# Result: user "hopeup" / password "hopeup", autologin into XFCE, sudo ready.
+# No `set -e` (this file may be sourced by live-config's own shell).
+
+Hopeup_User ()
+{
+    _U=hopeup
+    _ZSH="$(command -v zsh 2>/dev/null || echo /bin/bash)"
+
+    # Ensure the brand user exists (it is also created at build time).
+    if ! id "${_U}" >/dev/null 2>&1; then
+        useradd -m -s "${_ZSH}" -c "HOPEUP" "${_U}" 2>/dev/null || \
+            adduser --gecos HOPEUP --disabled-password "${_U}" 2>/dev/null || true
+    fi
+
+    # Force the brand password, unlock the account, set the shell.
+    echo "${_U}:hopeup" | chpasswd 2>/dev/null || true
+    echo "root:hopeup"   | chpasswd 2>/dev/null || true
+    passwd -u "${_U}" >/dev/null 2>&1 || true
+    usermod -s "${_ZSH}" "${_U}" >/dev/null 2>&1 || true
+
+    # Groups for a security workstation (only those that exist).
+    for _g in sudo adm dialout cdrom floppy audio video plugdev netdev \
+              bluetooth wireshark kaboxer docker vboxsf autologin nopasswdlogin; do
+        getent group "${_g}" >/dev/null 2>&1 && usermod -aG "${_g}" "${_U}" 2>/dev/null || true
+    done
+
+    # Passwordless sudo (demo-OS convenience).
+    echo "${_U} ALL=(ALL) NOPASSWD:ALL" > /etc/sudoers.d/hopeup 2>/dev/null || true
+    chmod 440 /etc/sudoers.d/hopeup 2>/dev/null || true
+
+    # Autologin into XFCE as hopeup. Use a high-numbered file so it wins over
+    # any autologin-user another conf.d snippet (e.g. Kali's) may have set.
+    mkdir -p /etc/lightdm/lightdm.conf.d 2>/dev/null || true
+    cat > /etc/lightdm/lightdm.conf.d/99-hopeup-autologin.conf <<EOF
+[Seat:*]
+autologin-user=${_U}
+autologin-user-timeout=0
+autologin-session=xfce
+greeter-hide-users=false
+greeter-show-manual-login=true
+EOF
+}
+
+Hopeup_User
