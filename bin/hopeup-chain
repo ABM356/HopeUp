@@ -145,9 +145,18 @@ run_cmd(){ # $1 = index number for current phase
   local edited; IFS= read -r edited
   edited="${edited:-$chosen}"
   [ -z "$edited" ] && return
-  case "$chosen" in *"<"*">"*) : ;; esac
+  # Refuse to run a template that still has a <placeholder> — otherwise the
+  # shell treats <...> as a redirection and errors out. Ask the user to fill it.
+  case "$edited" in
+    *"<"*">"*)
+      printf '%sThis command has a placeholder (e.g. <service version>). Edit it with real values first, then run.%s\n' "$T_HIGH" "$R"
+      printf '%s[Enter] to go back%s\n> ' "$GRY" "$R"; return ;;
+  esac
   log_note "ran: $edited"
-  printf '%s' "$D"; eval "$edited" 2>&1 | tee -a "${ENGDIR:-/dev/null}/output.log"; printf '%s' "$R"
+  local logf=/dev/null; [ -n "$ENGDIR" ] && logf="$ENGDIR/output.log"
+  printf '%s' "$D"
+  { eval "$edited"; } 2>&1 | tee -a "$logf"
+  printf '%s' "$R"
   printf '\n%s[Enter] continue, or paste command output and press Enter to have the AI read it%s\n> ' "$GRY" "$R"
 }
 
