@@ -3,7 +3,7 @@
 #   ./run-vm.sh            boot the live ISO + attach the disk (install-ready)
 #   ./run-vm.sh live       boot the live ISO only (quick look, no disk)
 # Picks the newest ISO/qcow2 in dist/ automatically. Widescreen 1280x720,
-# auto-resizes to the window (guest has spice-vdagent + qxl), easy to exit.
+# widescreen via the qxl-vga QEMU device (kernel DRM), spice-vdagent clipboard.
 set -euo pipefail
 cd "$(dirname "$0")"
 RAM="${VM_RAM:-4096}"
