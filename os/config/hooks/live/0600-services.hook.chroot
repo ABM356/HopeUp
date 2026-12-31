@@ -1,0 +1,20 @@
+#!/bin/sh
+# Enable services that make the live VM usable from the host:
+#  - ssh      : lets you `ssh hopeup@localhost -p 2222` from your computer's
+#               own terminal, where copy/paste already works natively.
+#  - spice-vdagentd : GUI clipboard sharing (QEMU/SPICE) when available.
+set -e
+
+if command -v systemctl >/dev/null 2>&1; then
+    systemctl enable ssh 2>/dev/null || systemctl enable sshd 2>/dev/null || true
+    systemctl enable spice-vdagentd.service 2>/dev/null || true
+fi
+
+# Allow password SSH for the brand user (local demo VM; forwarded to localhost).
+mkdir -p /etc/ssh/sshd_config.d
+cat > /etc/ssh/sshd_config.d/10-hopeup.conf <<'EOF'
+PasswordAuthentication yes
+PermitRootLogin yes
+EOF
+
+echo "HOPEUP services enabled: ssh (port 22) + spice-vdagentd."

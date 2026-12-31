@@ -4,6 +4,8 @@ kali-desktop-xfce
 zsh zsh-syntax-highlighting zsh-autosuggestions grc
 tmux git curl wget vim neovim jq ripgrep fzf bat
 fonts-firacode fonts-powerline
+# Remote access + clipboard helpers (SSH gives host-terminal copy/paste)
+openssh-server xclip xsel
 # Recon / scanning
 nmap masscan rustscan dnsutils whois theharvester recon-ng
 amass subfinder httpx-toolkit feroxbuster gobuster

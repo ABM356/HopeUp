@@ -22,9 +22,12 @@ if pgrep -f "qemu-system-x86_64.*hopeup-os" >/dev/null 2>&1; then
   exit 1
 fi
 
+SSHPORT="${VM_SSH_PORT:-2222}"
 CMD=(qemu-system-x86_64 "${ACCEL[@]}" -m "$RAM" -smp 2
      -device "qxl-vga,xres=${XRES},yres=${YRES}"
-     -display gtk,grab-on-hover=off)
+     -display gtk,grab-on-hover=off
+     -netdev "user,id=n0,hostfwd=tcp::${SSHPORT}-:22"
+     -device virtio-net-pci,netdev=n0)
 
 # Shared clipboard (copy/paste between your laptop and the VM). Needs a QEMU
 # that supports the qemu-vdagent chardev; the guest already has spice-vdagent.
@@ -45,6 +48,10 @@ fi
 echo "==> Booting HOPEUP OS"
 echo "    ISO : $ISO"
 [ "${1:-}" != "live" ] && [ -n "$QCOW" ] && echo "    Disk: $QCOW"
-echo "    Clipboard sharing: ${CLIP}"
+echo "    GUI clipboard : ${CLIP}"
+echo "    COPY/PASTE THAT ALWAYS WORKS — from a terminal on THIS computer:"
+echo "        ssh hopeup@localhost -p ${SSHPORT}      (password: hopeup)"
+echo "    That gives you a HOPEUP shell in your own terminal, so copy/paste"
+echo "    uses your computer's clipboard. (Wait ~30s after boot for SSH.)"
 echo "    (release mouse: Ctrl+Alt+G   |   quit: close the window)"
 exec "${CMD[@]}"
