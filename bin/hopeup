@@ -11,6 +11,7 @@ banner(){ printf "${C_B}${C_P}⚡ HOPEUP${C_0} ${C_M}· secure · anonymous · a
 dashboard(){
   banner; hr
   printf "  ${C_B}${C_W}START HERE${C_0}\n"
+  printf "    ${C_P}hopeup chain${C_0} ${C_M}<target>${C_0}  ${C_M}guided recon→report, AI leads every step${C_0}\n"
   printf "    ${C_P}hopeup arsenal${C_0}        ${C_M}colorful A→Z toolkit, risk-tiered (critical→low)${C_0}\n"
   printf "    ${C_P}hopeup do${C_0} ${C_M}\"goal\"${C_0}      ${C_M}AI writes the exact command for your goal${C_0}\n"
   printf "    ${C_P}hopeup ai${C_0} ${C_M}\"question\"${C_0}  ${C_M}offline AI tutor (nothing leaves the box)${C_0}\n"
@@ -38,6 +39,7 @@ usage(){
   banner; hr
   cat <<USAGE
   hopeup                                           branded dashboard (start here)
+  hopeup chain [target]                            guided kill-chain copilot (AI-led)
   hopeup arsenal [search|--tier <t>]               colorful A→Z toolkit, risk-tiered
   hopeup do "<goal>"                               AI writes the exact command for a goal
   hopeup learn [status|list|open <track/module>]   learning tracks & progress
@@ -68,6 +70,7 @@ USAGE
 case "${1:-}" in
   ""|dash|dashboard) dashboard ;;
   help|-h|--help)    usage ;;
+  chain|engage-chain|kill-chain) shift; exec hopeup-chain "$@" ;;
   arsenal|az)   shift; exec hopeup-arsenal "$@" ;;
   do|ask|suggest) shift; hopeup_do "$@" ;;
   learn)

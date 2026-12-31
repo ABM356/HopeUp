@@ -7,53 +7,82 @@ export PATH="$HOME/.local/bin:/usr/local/bin:$PATH"
 HISTFILE=~/.zsh_history; HISTSIZE=100000; SAVEHIST=100000
 setopt share_history hist_ignore_dups inc_append_history
 
-# colors / prompt
+# completions — quiet, no "insecure directories" warnings on a live image
+ZSH_DISABLE_COMPFIX=true
+autoload -Uz compinit
+compinit -u -d "${HOME}/.zcompdump" 2>/dev/null
 autoload -Uz colors && colors
-command -v starship >/dev/null && eval "$(starship init zsh)"
-command -v fzf >/dev/null && source <(fzf --zsh) 2>/dev/null || true
+zstyle ':completion:*' menu select
+zstyle ':completion:*' list-colors ''
 
-# tools
-alias ls='ls --color=auto'; alias ll='ls -lah'; alias grep='grep --color=auto'
-alias cat='bat -pp 2>/dev/null || cat'; alias vim='nvim'
+# prompt
+command -v starship >/dev/null 2>&1 && eval "$(starship init zsh)"
+
+# fzf (handle new and old versions without printing errors)
+if command -v fzf >/dev/null 2>&1; then
+  if fzf --zsh >/dev/null 2>&1; then
+    source <(fzf --zsh)
+  else
+    [ -r /usr/share/doc/fzf/examples/key-bindings.zsh ] && source /usr/share/doc/fzf/examples/key-bindings.zsh
+    [ -r /usr/share/doc/fzf/examples/completion.zsh ]  && source /usr/share/doc/fzf/examples/completion.zsh
+  fi
+fi
+
+# a nicer pager/cat — Debian/Kali ship bat as "batcat"
+if command -v batcat >/dev/null 2>&1; then
+  alias cat='batcat -pp'; alias less='batcat'
+  export BAT_THEME="base16"
+elif command -v bat >/dev/null 2>&1; then
+  alias cat='bat -pp'
+fi
+
+# core aliases
+alias ls='ls --color=auto'; alias ll='ls -lah'; alias la='ls -A'
+alias grep='grep --color=auto'; alias vim='nvim'
 alias ports='ss -tulpn'; alias myip='curl -s ifconfig.me; echo'
-alias ipa="ip -br a"
+alias ipa='ip -br a'
 
 # HOPEUP helpers
 alias sheet='hopeup sheet'          # hopeup sheet exploitation
 alias ai='hopeup-ai'                # ai "how do I kerberoast?"
 alias arsenal='hopeup arsenal'      # colorful A→Z toolkit
-alias hack='tmux new -s hack \; split-window -h \; split-window -v \; select-pane -t 0'  # split dashboard
+alias chain='hopeup chain'          # guided kill-chain copilot
+alias hack='tmux new -s hack \; split-window -h \; split-window -v \; select-pane -t 0'
 
-# Colorful commands as you type (valid=green, unknown=red) + grey suggestions.
-for _z in /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh \
-          /usr/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh; do
-  [ -r "$_z" ] && source "$_z"
-done
-# HOPEUP-tinted highlighter (teal commands, violet builtins, soft comments)
-typeset -gA ZSH_HIGHLIGHT_STYLES 2>/dev/null
-ZSH_HIGHLIGHT_STYLES[command]='fg=#19e6c8,bold'
-ZSH_HIGHLIGHT_STYLES[builtin]='fg=#7c4dff'
-ZSH_HIGHLIGHT_STYLES[alias]='fg=#19e6c8'
-ZSH_HIGHLIGHT_STYLES[path]='fg=#9fb4c9'
-ZSH_HIGHLIGHT_STYLES[single-quoted-argument]='fg=#f0d246'
-ZSH_HIGHLIGHT_STYLES[double-quoted-argument]='fg=#f0d246'
-ZSH_HIGHLIGHT_STYLES[unknown-token]='fg=#ff5656,bold'
+# Colorful commands as you type (valid=teal, unknown=red) + grey suggestions.
+# (Load autosuggestions first, syntax-highlighting LAST — it must be last.)
+[ -r /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh ] && \
+  source /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh
 ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE='fg=#5b7a99'
-# colorize common tool output when available (grc)
-if command -v grc >/dev/null; then
-  for c in ping traceroute netstat ss ip ifconfig dig nmap ps df du mount id; do
-    alias $c="grc --colour=auto $c"
+if [ -r /usr/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh ]; then
+  source /usr/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh
+  typeset -gA ZSH_HIGHLIGHT_STYLES
+  ZSH_HIGHLIGHT_STYLES[command]='fg=#19e6c8,bold'
+  ZSH_HIGHLIGHT_STYLES[builtin]='fg=#7c4dff'
+  ZSH_HIGHLIGHT_STYLES[alias]='fg=#19e6c8'
+  ZSH_HIGHLIGHT_STYLES[function]='fg=#19e6c8'
+  ZSH_HIGHLIGHT_STYLES[path]='fg=#9fb4c9'
+  ZSH_HIGHLIGHT_STYLES[single-quoted-argument]='fg=#f0d246'
+  ZSH_HIGHLIGHT_STYLES[double-quoted-argument]='fg=#f0d246'
+  ZSH_HIGHLIGHT_STYLES[unknown-token]='fg=#ff5656,bold'
+fi
+
+# colorize common tool output when grc is available (quietly)
+if command -v grc >/dev/null 2>&1; then
+  for _c in ping traceroute netstat ss dig ps df du mount; do
+    alias "$_c"="grc --colour=auto $_c"
   done
+  unset _c
 fi
 
 # HOPEUP welcome — galaxy banner + quick commands on each interactive shell
 if [[ -o interactive && -z "$HOPEUP_WELCOMED" ]]; then
   export HOPEUP_WELCOMED=1
-  if command -v fastfetch >/dev/null; then fastfetch 2>/dev/null; fi
+  command -v fastfetch >/dev/null 2>&1 && fastfetch 2>/dev/null
   print -P "%F{51}⚡ HOPEUP%f  %F{244}· secure · anonymous · authorized ·%f"
-  print -P "  %F{51}hopeup%f            %F{244}branded dashboard — start here%f"
-  print -P "  %F{51}hopeup arsenal%f    %F{244}colorful A→Z toolkit, risk-tiered%f"
-  print -P "  %F{51}hopeup do%f %F{244}\"goal\"%f   %F{244}AI writes the exact command%f"
-  print -P "  %F{51}sheet%f %F{244}<topic>%f    %F{51}ai%f %F{244}\"question\"%f    %F{51}hack%f %F{244}(split workbench)%f"
+  print -P "  %F{51}hopeup chain%f %F{244}<target>%f   guided recon→report, AI leads each step"
+  print -P "  %F{51}hopeup arsenal%f          colorful A→Z toolkit, risk-tiered"
+  print -P "  %F{51}hopeup do%f %F{244}\"goal\"%f         AI writes the exact command"
+  print -P "  %F{51}sheet%f %F{244}<topic>%f  %F{51}ai%f %F{244}\"q\"%f  %F{51}hopeup%f %F{244}(dashboard)%f"
   print -P "  %F{244}set your scope:%f  %F{250}export TARGET=you-are-authorized-for%f"
 fi
