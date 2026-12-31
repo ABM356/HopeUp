@@ -15,11 +15,29 @@ QCOW="$(ls -t dist/hopeup-os-*-amd64.qcow2 2>/dev/null | head -1 || true)"
 
 ACCEL=(); if [ -w /dev/kvm ]; then ACCEL=(-enable-kvm -cpu host); fi
 
+# Don't launch a second VM on top of a running one (avoids the qcow2 write-lock).
+if pgrep -f "qemu-system-x86_64.*hopeup-os" >/dev/null 2>&1; then
+  echo "A HOPEUP VM is already running. Close that window first, or run:"
+  echo "    pkill -f qemu-system-x86_64"
+  exit 1
+fi
+
 CMD=(qemu-system-x86_64 "${ACCEL[@]}" -m "$RAM" -smp 2
      -device "qxl-vga,xres=${XRES},yres=${YRES}"
-     -display gtk,grab-on-hover=off
-     -cdrom "$ISO")
+     -display gtk,grab-on-hover=off)
 
+# Shared clipboard (copy/paste between your laptop and the VM). Needs a QEMU
+# that supports the qemu-vdagent chardev; the guest already has spice-vdagent.
+if qemu-system-x86_64 -chardev help 2>&1 | grep -qi 'qemu-vdagent'; then
+  CMD+=(-device virtio-serial-pci
+        -chardev qemu-vdagent,id=vdagent,name=vdagent,clipboard=on
+        -device virtserialport,chardev=vdagent,name=com.redhat.spice.0)
+  CLIP="on"
+else
+  CLIP="off (your QEMU is too old for the clipboard bridge)"
+fi
+
+CMD+=(-cdrom "$ISO")
 if [ "${1:-}" != "live" ] && [ -n "$QCOW" ]; then
   CMD+=(-drive "file=${QCOW},if=virtio" -boot d)
 fi
@@ -27,5 +45,6 @@ fi
 echo "==> Booting HOPEUP OS"
 echo "    ISO : $ISO"
 [ "${1:-}" != "live" ] && [ -n "$QCOW" ] && echo "    Disk: $QCOW"
+echo "    Clipboard sharing: ${CLIP}"
 echo "    (release mouse: Ctrl+Alt+G   |   quit: close the window)"
 exec "${CMD[@]}"

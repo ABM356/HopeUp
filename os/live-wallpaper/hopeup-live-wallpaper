@@ -12,7 +12,9 @@ import os, sys, math, random, signal, subprocess
 
 BASE_IMAGE = "/usr/share/backgrounds/hopeup/wallpaper.png"
 FPS        = int(os.environ.get("HOPEUP_WP_FPS", "24"))
-N_STARS    = int(os.environ.get("HOPEUP_WP_STARS", "120"))
+N_STARS    = int(os.environ.get("HOPEUP_WP_STARS", "110"))
+N_NODES    = int(os.environ.get("HOPEUP_WP_NODES", "48"))   # satellite network
+LINK_DIST  = int(os.environ.get("HOPEUP_WP_LINK", "200"))   # link radius (px)
 
 def _stop_others():
     try:
@@ -59,6 +61,20 @@ class Star:
         self.tws = random.uniform(0.6, 1.8)
 
 
+class Node:
+    # A drifting "satellite" that links to nearby satellites with a line.
+    __slots__ = ("x", "y", "vx", "vy", "r", "ph")
+    def __init__(self, w, h):
+        self.x = random.uniform(0, w)
+        self.y = random.uniform(0, h)
+        ang = random.uniform(0, math.tau)
+        spd = random.uniform(6.0, 20.0)          # px/sec
+        self.vx = math.cos(ang) * spd
+        self.vy = math.sin(ang) * spd
+        self.r = random.uniform(1.3, 2.4)
+        self.ph = random.uniform(0, math.tau)    # pulse phase
+
+
 class Wallpaper(Gtk.Window):
     def __init__(self):
         super().__init__(type=Gtk.WindowType.TOPLEVEL)
@@ -95,6 +111,7 @@ class Wallpaper(Gtk.Window):
         self.nebula_cache = self._build_nebulae()
         self.star_sprite = self._build_star_sprite()
         self.stars = [Star(self.W, self.H) for _ in range(N_STARS)]
+        self.nodes = [Node(self.W, self.H) for _ in range(N_NODES)]
 
         self.connect("draw", self.on_draw)
         self.connect("destroy", Gtk.main_quit)
@@ -172,6 +189,15 @@ class Wallpaper(Gtk.Window):
             s.x += (s.spd * 0.18) * self.dt   # slight diagonal drift
             if s.y < -4 or s.x > self.W + 4:
                 s.reset(self.W, self.H, False)
+        # drift the satellite nodes, bouncing softly off the edges
+        W, H, dt = self.W, self.H, self.dt
+        for nd in self.nodes:
+            nd.x += nd.vx * dt
+            nd.y += nd.vy * dt
+            if nd.x < 0:   nd.x = 0;  nd.vx = -nd.vx
+            elif nd.x > W: nd.x = W;  nd.vx = -nd.vx
+            if nd.y < 0:   nd.y = 0;  nd.vy = -nd.vy
+            elif nd.y > H: nd.y = H;  nd.vy = -nd.vy
         self.queue_draw()
         return True
 
@@ -197,6 +223,34 @@ class Wallpaper(Gtk.Window):
             alpha = amax * (0.75 + 0.25 * math.sin(t * 0.6 + idx))
             cr.set_source_surface(surf, cx - R, cy - R)
             cr.paint_with_alpha(max(0.0, alpha))
+
+        # 2.5) satellite network — drifting nodes linked by fading teal lines
+        cr.set_operator(cairo.OPERATOR_OVER)
+        nodes = self.nodes
+        n = len(nodes)
+        LD = LINK_DIST
+        LD2 = LD * LD
+        cr.set_line_width(1.1)
+        for i in range(n):
+            a = nodes[i]
+            ax, ay = a.x, a.y
+            for j in range(i + 1, n):
+                b = nodes[j]
+                dx = ax - b.x
+                dy = ay - b.y
+                d2 = dx * dx + dy * dy
+                if d2 < LD2:
+                    al = (1.0 - (d2 ** 0.5) / LD) * 0.38
+                    cr.set_source_rgba(0.098, 0.902, 0.784, al)
+                    cr.move_to(ax, ay)
+                    cr.line_to(b.x, b.y)
+                    cr.stroke()
+        # node dots with a soft pulse
+        for nd in nodes:
+            pr = nd.r * (0.8 + 0.3 * math.sin(t * 1.3 + nd.ph))
+            cr.set_source_rgba(0.62, 0.95, 1.0, 0.92)
+            cr.arc(nd.x, nd.y, pr, 0, math.tau)
+            cr.fill()
 
         # 3) flying stars (ADD = bright sparkle)
         cr.set_operator(cairo.OPERATOR_ADD)

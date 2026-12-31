@@ -32,13 +32,15 @@ Hopeup_User ()
     echo "${_U} ALL=(ALL) NOPASSWD:ALL" > /etc/sudoers.d/hopeup 2>/dev/null || true
     chmod 440 /etc/sudoers.d/hopeup 2>/dev/null || true
 
-    # Show the branded HOPEUP LOGIN SCREEN (no autologin). Empty autologin-user
-    # on a high-numbered file overrides any Kali default that would autologin.
-    # The user types hopeup / hopeup. Default session is XFCE.
+    # Autologin straight into the branded XFCE desktop (reliable — never locked
+    # out). Manual login is also enabled, so logging out shows the HOPEUP login
+    # screen where hopeup/hopeup works. High-numbered file wins over Kali's.
     mkdir -p /etc/lightdm/lightdm.conf.d 2>/dev/null || true
     cat > /etc/lightdm/lightdm.conf.d/99-hopeup-autologin.conf <<EOF
 [Seat:*]
-autologin-user=
+autologin-user=${_U}
+autologin-user-timeout=0
+autologin-session=xfce
 user-session=xfce
 greeter-hide-users=false
 greeter-show-manual-login=true

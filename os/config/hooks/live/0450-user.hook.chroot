@@ -35,14 +35,16 @@ if [ -d /etc/skel ]; then
     chown -R "${U}:${U}" "/home/${U}" 2>/dev/null || true
 fi
 
-# Show a branded HOPEUP login screen (no autologin); user types hopeup/hopeup.
+# Autologin into XFCE (reliable); manual login also enabled (log out to see it).
 mkdir -p /etc/lightdm/lightdm.conf.d
 cat > /etc/lightdm/lightdm.conf.d/61-hopeup-login.conf <<EOF
 [Seat:*]
-autologin-user=
+autologin-user=${U}
+autologin-user-timeout=0
+autologin-session=xfce
 user-session=xfce
 greeter-hide-users=false
 greeter-show-manual-login=true
 EOF
 
-echo "HOPEUP user ready at build time: ${U}/hopeup (login screen + sudo)."
+echo "HOPEUP user ready at build time: ${U}/hopeup (autologin + sudo)."
