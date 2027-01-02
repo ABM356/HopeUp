@@ -30,6 +30,18 @@ else
 fi
 
 echo "==> Preparing live-build workspace"
+# A previous/interrupted build can leave the chroot's proc/sys/dev mounted.
+# Unmount them (deepest first) BEFORE rm -rf, or rm floods 'Operation not
+# permitted' on mounted kernel filesystems and never cleans up.
+if [ -d "$WORK" ]; then
+  ( cd "$WORK" && lb clean --purge >/dev/null 2>&1 ) || true
+  for _i in 1 2 3; do
+    grep " ${WORK}/" /proc/mounts 2>/dev/null | awk '{print $2}' | sort -r \
+      | while read -r _mp; do umount -lf "$_mp" 2>/dev/null || true; done
+    grep -q " ${WORK}/" /proc/mounts 2>/dev/null || break
+    sleep 1
+  done
+fi
 rm -rf "$WORK"; mkdir -p "$WORK" "$DIST"
 # Remove previous HOPEUP images so a stale ISO/qcow2 can never be picked up by
 # make-vm.sh / run-vm.sh after a failed or repeated build. (Build logs are kept.)
