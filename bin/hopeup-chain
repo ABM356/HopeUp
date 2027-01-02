@@ -6,7 +6,7 @@
 # runs them for you, logs everything, and the AI tells you what's next.
 #
 #   hopeup chain              use $TARGET (or ask)
-#   hopeup chain <target>     set the target and begin
+#   hopeup chain TARGET     set the target and begin
 #
 set -uo pipefail
 

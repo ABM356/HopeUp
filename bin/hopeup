@@ -11,16 +11,16 @@ banner(){ printf "${C_B}${C_P}⚡ HOPEUP${C_0} ${C_M}· secure · anonymous · a
 dashboard(){
   banner; hr
   printf "  ${C_B}${C_W}START HERE${C_0}\n"
-  printf "    ${C_P}hopeup chain${C_0} ${C_M}<target>${C_0}  ${C_M}guided recon→report, AI leads every step${C_0}\n"
+  printf "    ${C_P}hopeup chain${C_0} ${C_M}TARGET${C_0}  ${C_M}guided recon→report, AI leads every step${C_0}\n"
   printf "    ${C_P}hopeup arsenal${C_0}        ${C_M}colorful A→Z toolkit, risk-tiered (critical→low)${C_0}\n"
   printf "    ${C_P}hopeup do${C_0} ${C_M}\"goal\"${C_0}      ${C_M}AI writes the exact command for your goal${C_0}\n"
   printf "    ${C_P}hopeup ai${C_0} ${C_M}\"question\"${C_0}  ${C_M}offline AI tutor (nothing leaves the box)${C_0}\n"
   printf "    ${C_P}hopeup learn${C_0}          ${C_M}guided tracks, labs & XP${C_0}\n"
-  printf "    ${C_P}hopeup sheet${C_0} ${C_M}<topic>${C_0}  ${C_M}copy-paste cheatsheets${C_0}\n"
+  printf "    ${C_P}hopeup sheet${C_0} ${C_M}TOPIC${C_0}  ${C_M}copy-paste cheatsheets${C_0}\n"
   hr
   printf "  ${C_B}${C_W}ENGAGE (authorized)${C_0}\n"
-  printf "    ${C_P}hopeup engage new${C_0} ${C_M}<client>${C_0}   ${C_P}hopeup webaudit${C_0} ${C_M}<url>${C_0}    ${C_P}hopeup report build${C_0}\n"
-  printf "    ${C_P}hopeup anon${C_0} ${C_M}run <cmd>${C_0}        ${C_P}hopeup secure${C_0} ${C_M}--apply${C_0}       ${C_P}hopeup scan${C_0} ${C_M}<path>${C_0}\n"
+  printf "    ${C_P}hopeup engage new${C_0} ${C_M}CLIENT${C_0}   ${C_P}hopeup webaudit${C_0} ${C_M}URL${C_0}    ${C_P}hopeup report build${C_0}\n"
+  printf "    ${C_P}hopeup anon${C_0} ${C_M}run CMD${C_0}        ${C_P}hopeup secure${C_0} ${C_M}--apply${C_0}       ${C_P}hopeup scan${C_0} ${C_M}PATH${C_0}\n"
   hr
   printf "  ${C_M}Set your scope:${C_0}  ${C_W}export TARGET=host-you-are-authorized-for${C_0}\n"
   printf "  ${C_P}hopeup help${C_0} ${C_M}for the full command list${C_0}\n"
@@ -30,7 +30,7 @@ dashboard(){
 hopeup_do(){
   local intent="$*"
   [ -z "$intent" ] && { printf "usage: ${C_P}hopeup do${C_0} \"what you want to accomplish\"\n"; return 1; }
-  local tgt="${TARGET:-<set TARGET first>}"
+  local tgt="${TARGET:-SET TARGET FIRST}"
   printf "${C_M}# goal:${C_0} %s   ${C_M}# target:${C_0} %s\n" "$intent" "$tgt"
   hopeup-ai "Output ONLY the single best shell command (no prose, no markdown, no backticks) for AUTHORIZED penetration testing of target '$tgt' to accomplish: $intent"
 }
@@ -40,12 +40,12 @@ usage(){
   cat <<USAGE
   hopeup                                           branded dashboard (start here)
   hopeup chain [target]                            guided kill-chain copilot (AI-led)
-  hopeup arsenal [search|--tier <t>]               colorful A→Z toolkit, risk-tiered
-  hopeup do "<goal>"                               AI writes the exact command for a goal
-  hopeup learn [status|list|open <track/module>]   learning tracks & progress
-  hopeup sheet <topic>                             copy-paste command cheatsheets (A→Z)
-  hopeup ai "<question>"                            offline AI tutor / endpoints & models
-  hopeup engage new <client>                       start a pentest engagement
+  hopeup arsenal [search|--tier T]               colorful A→Z toolkit, risk-tiered
+  hopeup do "GOAL"                               AI writes the exact command for a goal
+  hopeup learn [status|list|open TRACK/MODULE]   learning tracks & progress
+  hopeup sheet TOPIC                             copy-paste command cheatsheets (A→Z)
+  hopeup ai "QUESTION"                            offline AI tutor / endpoints & models
+  hopeup engage new CLIENT                       start a pentest engagement
   hopeup engage scope                              show current engagement scope
   hopeup report build [engagement-dir]             render the report to PDF
   hopeup menu                                      colorful dashboard / tool menu
@@ -55,13 +55,13 @@ usage(){
   hopeup install <github-url|pip:|go:|apt:|name>   add any open-source tool
   hopeup tools [category|installed]                list installed toolset
   hopeup scan [path]                               code review / vuln finding
-  hopeup filescan <file>                           hidden-malware / stego analysis
+  hopeup filescan FILE                           hidden-malware / stego analysis
   hopeup hl                                        colorize tool output (pipe into it)
-  hopeup view <image>                              show an image in the terminal
-  hopeup shot <url> [out.png]                      screenshot a website
+  hopeup view IMAGE                              show an image in the terminal
+  hopeup shot URL [out.png]                      screenshot a website
   hopeup update                                    update HOPEUP + tools (like Kali)
-  hopeup webaudit <url>                            OWASP-aligned web test (authorized)
-  hopeup anon [status|run <cmd>|vpn <f>]           privacy routing (Tor/VPN)
+  hopeup webaudit URL                            OWASP-aligned web test (authorized)
+  hopeup anon [status|run CMD|vpn F]           privacy routing (Tor/VPN)
   hopeup secure [module] [--apply]                 harden & anonymize the box
 USAGE
   hr
@@ -78,12 +78,12 @@ case "${1:-}" in
       list)   find "$ROOT/education" -name README.md | sed "s|$ROOT/education/||;s|/README.md||" | grep / | sort ;;
       open)   less "$ROOT/education/${3:?track/module}/lab.md" ;;
       check)  exec hopeup-learn-check "${3:---all}" ;;
-      status) echo "Run: hopeup learn check <track/module>  (or --all)" ;;
+      status) echo "Run: hopeup learn check TRACK/MODULE  (or --all)" ;;
     esac ;;
   cheat|sheet)
     t="${2:-}"; f="$ROOT/education/cheatsheets/${t}.md"
     [ -f "$f" ] && { command -v glow >/dev/null && glow -p "$f" || { command -v batcat >/dev/null && batcat "$f" || cat "$f"; }; } \
-                || { echo "Cheatsheets (hopeup sheet <name>):"; ls "$ROOT/education/cheatsheets/" | sed 's/.md$//' | sed 's/^/  /'; } ;;
+                || { echo "Cheatsheets (hopeup sheet NAME):"; ls "$ROOT/education/cheatsheets/" | sed 's/.md$//' | sed 's/^/  /'; } ;;
   ai)
     printf "  Chat UI  ${C_P}http://localhost:3000${C_0}\n  API      http://localhost:11434\n"
     command -v ollama >/dev/null && ollama list 2>/dev/null || echo "  (start the stack: docker compose up -d)" ;;
@@ -93,15 +93,15 @@ case "${1:-}" in
             mkdir -p "$d"; cp -n "$ROOT/engagements/templates/"* "$d/" 2>/dev/null || true
             ln -sfn "$d" "$HOME/workspace/.current-engagement"
             echo "Engagement created: $d"; echo "Next: edit 01-SCOPE.md and get written authorization." ;;
-      scope) cat "$HOME/workspace/.current-engagement/01-SCOPE.md" 2>/dev/null || echo "No active engagement. Run: hopeup engage new <client>" ;;
-      *) echo "usage: hopeup engage new <client> | scope" ;;
+      scope) cat "$HOME/workspace/.current-engagement/01-SCOPE.md" 2>/dev/null || echo "No active engagement. Run: hopeup engage new CLIENT" ;;
+      *) echo "usage: hopeup engage new CLIENT | scope" ;;
     esac ;;
   report)
     [ "${2:-}" = build ] && exec "$ROOT/engagements/report/build-report.sh" "${3:-$HOME/workspace/.current-engagement}"
     echo "usage: hopeup report build [engagement-dir]" ;;
   tools)
     if [ "${2:-}" = installed ]; then
-      [ -f "$HOME/.hopeup/registry.txt" ] && cat "$HOME/.hopeup/registry.txt" || echo "No extra tools yet. Add one: hopeup install <github-url>"
+      [ -f "$HOME/.hopeup/registry.txt" ] && cat "$HOME/.hopeup/registry.txt" || echo "No extra tools yet. Add one: hopeup install GITHUB-URL"
       exit 0
     fi
     for l in "$ROOT/packages/"*.list; do

@@ -12,6 +12,6 @@ case "${1:-status}" in
   run) shift; command -v torsocks >/dev/null && exec torsocks "$@" || { echo "install torsocks"; exit 1; } ;;
   start) sudo systemctl start tor && echo "Tor started" ;;
   stop)  sudo systemctl stop tor && echo "Tor stopped" ;;
-  vpn)   f="${2:?usage: hopeup anon vpn <config.ovpn>}"; sudo openvpn --config "$f" ;;
-  *) echo "usage: hopeup anon [status|ip|tor-ip|run <cmd>|start|stop|vpn <file.ovpn>]";;
+  vpn)   f="${2:?usage: hopeup anon vpn CONFIG.OVPN}"; sudo openvpn --config "$f" ;;
+  *) echo "usage: hopeup anon [status|ip|tor-ip|run CMD|start|stop|vpn FILE.OVPN]";;
 esac

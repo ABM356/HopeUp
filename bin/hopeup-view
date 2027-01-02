@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# hopeup view <image> — show an image right in the terminal.
+# hopeup view IMAGE — show an image right in the terminal.
 set -euo pipefail
 F="${1:?image file}"
 if command -v chafa >/dev/null; then chafa "$F"

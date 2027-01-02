@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # HOPEUP tool integrator — add any open-source tool and register it.
-# Usage: hopeup install <github-url | pip:<pkg> | go:<module> | apt:<pkg> | <name>>
+# Usage: hopeup install <github-url | pip:PKG | go:MODULE | apt:PKG | NAME>
 set -euo pipefail
 TB="$HOME/.hopeup/tools"; BIN="$HOME/.local/bin"; REG="$HOME/.hopeup/registry.txt"
 mkdir -p "$TB" "$BIN" "$(dirname "$REG")"

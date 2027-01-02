@@ -15,7 +15,7 @@ printf "${B}${BL}EXPLOIT${Z}    metasploit  searchsploit  impacket  netexec  res
 printf "${B}${BL}AD${Z}         bloodhound  kerbrute  certipy  ldapdomaindump\n"
 printf "${B}${BL}FORENSIC${Z}   volatility  binwalk  foremost  autopsy  yara\n"
 printf "${B}${BL}BLUE${Z}       suricata  zeek  wireshark  yara  clamav\n\n"
-printf "${Y}${BL}DO${Z}  hopeup term${M} (split+AI)${Z}   hopeup ai-pane   hopeup scan <path>   hopeup webaudit <url>\n"
-printf "${Y}${BL}GO${Z}  hopeup engage new <client>   hopeup report build   hopeup anon status\n"
-printf "${Y}${BL}UI${Z}  hopeup theme next${M} (cycle colors)${Z}   hopeup install <github-url>\n\n"
+printf "${Y}${BL}DO${Z}  hopeup term${M} (split+AI)${Z}   hopeup ai-pane   hopeup scan PATH   hopeup webaudit URL\n"
+printf "${Y}${BL}GO${Z}  hopeup engage new CLIENT   hopeup report build   hopeup anon status\n"
+printf "${Y}${BL}UI${Z}  hopeup theme next${M} (cycle colors)${Z}   hopeup install GITHUB-URL\n\n"
 if [ -f "$HOME/.hopeup/registry.txt" ]; then printf "${P}Your installed tools:${Z} "; paste -sd' ' "$HOME/.hopeup/registry.txt"; echo; fi

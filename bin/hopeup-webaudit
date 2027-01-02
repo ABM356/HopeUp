@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# (tip: hopeup webaudit <url> | hopeup hl  for colorized output)
-# hopeup webaudit <url> — OWASP-aligned web checks on an AUTHORIZED target.
+# (tip: hopeup webaudit URL | hopeup hl  for colorized output)
+# hopeup webaudit URL — OWASP-aligned web checks on an AUTHORIZED target.
 # Combines fingerprinting, security headers, and templated scanning, highlighted.
 set -uo pipefail
-URL="${1:?usage: hopeup webaudit <url> (authorized targets only)}"
+URL="${1:?usage: hopeup webaudit URL (authorized targets only)}"
 case "$URL" in http*://*) ;; *) URL="https://$URL";; esac
 HL="$(command -v hopeup-highlight || echo cat)"
 have(){ command -v "$1" >/dev/null 2>&1; }

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # HOPEUP secure — harden & anonymize the box. Shows the plan by default;
-# pass --apply to actually run. Individual modules: hopeup secure <module> --apply
+# pass --apply to actually run. Individual modules: hopeup secure MODULE --apply
 set -uo pipefail
 P='\033[38;2;0;229;160m'; Y='\033[38;2;255;200;87m'; R='\033[38;2;255;93;93m'; M='\033[38;2;138;163;189m'; Z='\033[0m'
 APPLY=0; for a in "$@"; do [ "$a" = "--apply" ] && APPLY=1; done
@@ -53,6 +53,6 @@ case "${1:-all}" in
   all|--apply)
     printf "${P}HOPEUP hardening plan${Z} %s\n" "$([ "$APPLY" = 1 ] && echo '(APPLYING)' || echo '(dry-run — add --apply to execute)')"
     m_firewall; m_kernel; m_ssh; m_fail2ban; m_mac; m_dns; m_disk
-    printf "\n${P}Anonymity:${Z} hopeup anon status | run <cmd> | vpn <file>\n";;
+    printf "\n${P}Anonymity:${Z} hopeup anon status | run CMD | vpn FILE\n";;
   *) echo "usage: hopeup secure [all|firewall|kernel|ssh|fail2ban|mac|dns|killswitch|disk] [--apply]";;
 esac

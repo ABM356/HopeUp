@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # HOPEUP file forensics — static triage of a file for hidden malware, embedded
 # payloads, and steganography. NON-executing analysis. Work in an isolated VM.
-# Usage: hopeup-filescan <file> [-o report.md]
+# Usage: hopeup-filescan FILE [-o report.md]
 set -uo pipefail
 F="${1:?file to analyze}"
 [ -f "$F" ] || { echo "no such file: $F"; exit 1; }

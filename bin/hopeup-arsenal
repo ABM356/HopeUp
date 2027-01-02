@@ -4,7 +4,7 @@
 # and how consequential a tool is before you run it. Authorized targets only.
 #
 #   hopeup arsenal                 full catalog, A→Z, grouped by phase
-#   hopeup arsenal <search>        filter by tool, phase, or keyword
+#   hopeup arsenal SEARCH        filter by tool, phase, or keyword
 #   hopeup arsenal --tier critical show only one risk tier
 #   hopeup arsenal --phases        just the kill-chain phase legend
 #

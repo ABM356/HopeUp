@@ -80,9 +80,9 @@ if [[ -o interactive && -z "$HOPEUP_WELCOMED" ]]; then
   export HOPEUP_WELCOMED=1
   command -v fastfetch >/dev/null 2>&1 && fastfetch 2>/dev/null
   print -P "%F{51}⚡ HOPEUP%f  %F{244}· secure · anonymous · authorized ·%f"
-  print -P "  %F{51}hopeup chain%f %F{244}<target>%f   guided recon→report, AI leads each step"
+  print -P "  %F{51}hopeup chain%f %F{244}TARGET%f   guided recon→report, AI leads each step"
   print -P "  %F{51}hopeup arsenal%f          colorful A→Z toolkit, risk-tiered"
   print -P "  %F{51}hopeup do%f %F{244}\"goal\"%f         AI writes the exact command"
-  print -P "  %F{51}sheet%f %F{244}<topic>%f  %F{51}ai%f %F{244}\"q\"%f  %F{51}hopeup%f %F{244}(dashboard)%f"
+  print -P "  %F{51}sheet%f %F{244}TOPIC%f  %F{51}ai%f %F{244}\"q\"%f  %F{51}hopeup%f %F{244}(dashboard)%f"
   print -P "  %F{244}set your scope:%f  %F{250}export TARGET=you-are-authorized-for%f"
 fi

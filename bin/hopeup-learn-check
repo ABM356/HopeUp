@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs the `test:` lines in a module's checks.yaml and prints progress.
-# Usage: hopeup-learn-check <track/module>   |   hopeup-learn-check --all
+# Usage: hopeup-learn-check TRACK/MODULE   |   hopeup-learn-check --all
 set -euo pipefail
 ROOT="${HOPEUP_ROOT:-/opt/hopeup}"
 C_P='\033[38;2;0;229;160m'; C_R='\033[38;2;255;93;93m'; C_0='\033[0m'
