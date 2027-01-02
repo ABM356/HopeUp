@@ -1,50 +1,254 @@
 #!/usr/bin/env bash
-# hopeup-ai — offline AI assistant for HOPEUP OS.
-# Grounds answers in the local HOPEUP cheatsheets and runs a local model via
-# Ollama, so nothing leaves the machine. For authorized testing & learning only.
+# hopeup-ai — HOPEUP's OFFLINE security assistant.
 #
-#   hopeup-ai "how do I kerberoast a user?"
-#   hopeup-ai              # interactive
+# Works with NO internet and NO large model: answers come from a built-in,
+# curated knowledge base plus the cheatsheets in /opt/hopeup/cheatsheets.
+# If (and only if) you later install a local LLM with Ollama on a disk-installed
+# system, it will use that to elaborate — but it is never required.
 #
-set -euo pipefail
+#   hopeup-ai "how do I find subdomains?"     # explain + copy-paste commands
+#   hopeup-ai --cmd "scan all ports" TARGET   # print ONE command, nothing else
+#   hopeup-ai                                 # interactive
+#
+# Authorized testing and learning only.
+set -u   # (no -e / -o pipefail: this tool must never crash on a pipe hiccup)
+
 ROOT="${HOPEUP_ROOT:-/opt/hopeup}"
-SHEETS="${ROOT}/cheatsheets"
+SHEETS="${HOPEUP_SHEETS:-$ROOT/cheatsheets}"
 MODEL="${HOPEUP_AI_MODEL:-llama3.2}"
+T="${TARGET:-TARGET}"                 # substituted into example commands
 
-RST=$'\e[0m'; G=$'\e[38;5;49m'; D=$'\e[2m'
+R=$'\e[0m'; G=$'\e[38;5;49m'; V=$'\e[38;5;141m'; Y=$'\e[38;5;221m'
+D=$'\e[2m'; B=$'\e[1m'; C=$'\e[38;5;81m'
 
-have_ollama() { command -v ollama >/dev/null 2>&1; }
+# ---------------------------------------------------------------------------
+# Built-in knowledge base. Each intent: KEYS (match words) | a one-line command
+# for --cmd mode | a full titled block. $T is replaced with the live target.
+# ---------------------------------------------------------------------------
+kb_block(){
+case "$1" in
+recon)  cat <<EOF
+${G}${B}▸ Reconnaissance — map the target before touching it${R}
+  ${D}# WHOIS + DNS records${R}
+  ${C}whois $T${R}
+  ${C}dig +short any $T${R}
+  ${D}# Passive subdomain discovery (no packets to the target)${R}
+  ${C}subfinder -silent -d $T${R}
+  ${C}amass enum -passive -d $T${R}
+  ${D}# Emails / names / hosts from public sources${R}
+  ${C}theHarvester -d $T -b all${R}
+  ${Y}Next:${R} feed live hosts into the scanning phase.
+EOF
+;;
+scan)   cat <<EOF
+${G}${B}▸ Scanning — find live hosts, open ports, services${R}
+  ${D}# Fast full-port sweep, then service/version + default scripts${R}
+  ${C}nmap -p- --min-rate 4000 -T4 $T -oN ports.txt${R}
+  ${C}nmap -sC -sV -p \$(grep ^ ports.txt) $T -oN services.txt${R}
+  ${D}# Very fast alternatives for big ranges${R}
+  ${C}rustscan -a $T -- -sV${R}
+  ${C}masscan $T -p1-65535 --rate 10000${R}
+  ${Y}Next:${R} enumerate each open service you found.
+EOF
+;;
+enum)   cat <<EOF
+${G}${B}▸ Enumeration — dig into each service${R}
+  ${D}# Web content / directories${R}
+  ${C}feroxbuster -u http://$T -w /usr/share/wordlists/dirb/common.txt${R}
+  ${C}whatweb http://$T   ${D}# tech fingerprint${R}
+  ${D}# SMB / shares${R}
+  ${C}nxc smb $T --shares${R}
+  ${D}# DNS zone / vhosts${R}
+  ${C}ffuf -w subs.txt -u http://$T -H "Host: FUZZ.$T"${R}
+  ${Y}Next:${R} match a service+version to a known issue before exploiting.
+EOF
+;;
+web)    cat <<EOF
+${G}${B}▸ Web testing — OWASP-style${R}
+  ${D}# Fingerprint + quick vuln sweep${R}
+  ${C}whatweb http://$T${R}
+  ${C}nikto -h http://$T${R}
+  ${D}# Content discovery${R}
+  ${C}ffuf -w /usr/share/wordlists/dirb/common.txt -u http://$T/FUZZ${R}
+  ${D}# Proxy everything through Burp/ZAP to test manually${R}
+  ${C}burpsuite &    ${D}# or: zaproxy${R}
+  ${Y}Tip:${R} test auth, access control, and input handling by hand — tools miss logic bugs.
+EOF
+;;
+sqli)   cat <<EOF
+${G}${B}▸ SQL injection (authorized)${R}
+  ${D}# Point sqlmap at a request you captured in Burp${R}
+  ${C}sqlmap -r request.txt --batch --risk 2 --level 3${R}
+  ${D}# Or a single parameter${R}
+  ${C}sqlmap -u "http://$T/item?id=1" -p id --batch --dbs${R}
+  ${Y}Always${R} scope to the parameter/app you are authorized to test.
+EOF
+;;
+exploit) cat <<EOF
+${G}${B}▸ Exploitation — turn a finding into access${R}
+  ${D}# Search local exploit DB for the exact product+version${R}
+  ${C}searchsploit PRODUCT VERSION${R}
+  ${D}# Metasploit workflow${R}
+  ${C}msfconsole -q${R}
+  ${C}  search type:exploit PRODUCT${R}
+  ${Y}Rule:${R} confirm the version first; only run an exploit you understand, on an authorized target.
+EOF
+;;
+password|brute) cat <<EOF
+${G}${B}▸ Passwords & hashes (authorized)${R}
+  ${D}# Online login brute (throttle to avoid lockouts)${R}
+  ${C}hydra -L users.txt -P pass.txt $T ssh${R}
+  ${D}# Offline hash cracking${R}
+  ${C}hashcat -m 1000 hashes.txt wordlist.txt${R}
+  ${C}john --wordlist=wordlist.txt hashes.txt${R}
+  ${Y}Wordlists:${R} install on demand with  ${C}hopeup install wordlists${R}  (rockyou, SecLists).
+EOF
+;;
+ad|kerberoast|windows) cat <<EOF
+${G}${B}▸ Active Directory (authorized)${R}
+  ${D}# Map the domain${R}
+  ${C}nxc smb $T -u USER -p PASS --users${R}
+  ${C}bloodhound-python -d DOMAIN -u USER -p PASS -c all${R}
+  ${D}# Kerberoast service accounts${R}
+  ${C}impacket-GetUserSPNs DOMAIN/USER:PASS -request${R}
+  ${Y}Next:${R} crack the TGS hashes offline with hashcat -m 13100.
+EOF
+;;
+privesc) cat <<EOF
+${G}${B}▸ Privilege escalation${R}
+  ${D}# Linux — quick wins${R}
+  ${C}sudo -l${R}
+  ${C}find / -perm -4000 -type f 2>/dev/null   ${D}# SUID binaries${R}
+  ${D}# Automated checks${R}
+  ${C}./linpeas.sh   ${D}# (hopeup install https://github.com/carlospolop/PEASS-ng)${R}
+  ${Y}Windows:${R} whoami /priv, then check winPEAS / token privileges.
+EOF
+;;
+lateral) cat <<EOF
+${G}${B}▸ Lateral movement (authorized)${R}
+  ${C}nxc smb $T -u USER -H NTLMHASH -x "whoami"   ${D}# pass-the-hash${R}
+  ${C}impacket-psexec DOMAIN/USER@$T${R}
+  ${Y}Log${R} every host you touch — you will need it for the report.
+EOF
+;;
+report) cat <<EOF
+${G}${B}▸ Reporting${R}
+  ${C}hopeup report build      ${D}# assemble findings from this engagement${R}
+  ${D}Each finding:${R} title · severity · affected asset · evidence · reproduction · remediation.
+  ${Y}The report is the deliverable${R} — clear remediation matters more than the exploit.
+EOF
+;;
+anon|tor|anonymous) cat <<EOF
+${G}${B}▸ Anonymity & privacy${R}
+  ${C}hopeup anon status        ${D}# are you routed through Tor?${R}
+  ${C}hopeup anon run nmap ...  ${D}# force a command through Tor${R}
+  ${C}sudo hopeup secure --apply${R}
+  ${Y}MAC:${R}  sudo macchanger -r eth0     ${Y}VPN:${R} hopeup anon vpn client.ovpn
+EOF
+;;
+chain|start|begin|workflow) cat <<EOF
+${G}${B}▸ Where to start${R}
+  ${C}export TARGET=host-you-are-authorized-for${R}
+  ${C}hopeup chain \$TARGET${R}   ${D}# guided recon → scan → enum → exploit → report, AI leads each step${R}
+  ${C}hopeup arsenal${R}          ${D}# the full A→Z toolkit, risk-tiered${R}
+EOF
+;;
+*) return 1 ;;
+esac
+}
 
-# Pull the most relevant cheatsheet text for the question (keyword overlap).
-context_for() {
-  local q="$1" best="" bestscore=0
-  [ -d "$SHEETS" ] || return 0
-  for f in "$SHEETS"/*.md; do
-    local score; score=$(tr 'A-Z' 'a-z' <"$f" | grep -oiE "$(echo "$q" | tr 'A-Z' 'a-z' | tr -cs 'a-z0-9' ' ' | tr ' ' '|' | sed 's/^|*//;s/|*$//')" 2>/dev/null | wc -l || echo 0)
-    if [ "${score:-0}" -gt "$bestscore" ]; then bestscore=$score; best=$f; fi
+# Map free text -> best intent key by keyword hits.
+classify(){
+  local q; q=$(printf '%s' "$1" | tr 'A-Z' 'a-z')
+  declare -A K=(
+    [recon]="recon reconnaiss whois subdomain dns passive harvest osint footprint enumerate domain"
+    [scan]="scan port nmap masscan rustscan open service discover live host sweep"
+    [enum]="enum enumerat smb share directory vhost fingerprint service"
+    [web]="web http website owasp nikto burp zap crawl header"
+    [sqli]="sql injection sqli sqlmap database query"
+    [exploit]="exploit metasploit msf searchsploit cve shell payload rce"
+    [password]="password brute hydra hash crack hashcat john login credential"
+    [ad]="active directory kerberoast bloodhound domain ldap ntlm impacket spn windows"
+    [privesc]="privesc privilege escalat suid sudo root linpeas winpeas"
+    [lateral]="lateral pivot psexec pass-the-hash movement"
+    [report]="report finding writeup deliver remediation document"
+    [anon]="anon anonym tor vpn privacy macchanger proxychain hide"
+    [chain]="getstarted workflow killchain methodology roadmap overview"
+  )
+  local best="" bestn=0 key w n
+  for key in "${!K[@]}"; do
+    n=0
+    for w in ${K[$key]}; do
+      [ ${#w} -ge 3 ] || continue            # ignore tiny, ambiguous words
+      case "$q" in *"$w"*) n=$((n+1));; esac
+    done
+    if [ "$n" -gt "$bestn" ]; then bestn=$n; best=$key; fi
   done
-  [ -n "$best" ] && { echo "### Reference: $(basename "$best" .md)"; sed -n '1,120p' "$best"; }
+  printf '%s' "$best"
 }
 
-ask() {
-  local q="$1"
-  local ctx; ctx="$(context_for "$q" || true)"
-  local sys="You are HOPEUP, an assistant for AUTHORIZED penetration testing and security learning. Only help with authorized, legal testing. Prefer exact copy-paste commands. Ground answers in the reference below when relevant."
-  if have_ollama; then
-    printf '%s\n\n%s\n\nQuestion: %s\n' "$sys" "$ctx" "$q" | ollama run "$MODEL"
-  else
-    # Offline fallback: no model yet — surface the matching cheatsheet directly.
-    echo "${D}(local model not installed yet — run 'ollama pull ${MODEL}'. Showing the matching cheatsheet:)${RST}"
-    [ -n "$ctx" ] && echo "$ctx" || echo "No local reference found. Try: hopeup sheet <topic>"
-  fi
+# One-line command for --cmd mode.
+kb_cmd(){
+  case "$1" in
+    recon)   echo "subfinder -silent -d $T" ;;
+    scan)    echo "nmap -p- --min-rate 4000 -T4 -sV $T -oN scan.txt" ;;
+    enum)    echo "nmap -sC -sV $T -oN enum.txt" ;;
+    web)     echo "whatweb http://$T && nikto -h http://$T" ;;
+    sqli)    echo "sqlmap -u 'http://$T/?id=1' -p id --batch --dbs" ;;
+    exploit) echo "msfconsole -q" ;;
+    password|brute) echo "hydra -L users.txt -P pass.txt $T ssh" ;;
+    ad|kerberoast|windows) echo "impacket-GetUserSPNs DOMAIN/USER:PASS -request" ;;
+    privesc) echo "sudo -l; find / -perm -4000 -type f 2>/dev/null" ;;
+    lateral) echo "impacket-psexec DOMAIN/USER@$T" ;;
+    report)  echo "hopeup report build" ;;
+    anon)    echo "hopeup anon status" ;;
+    *)       echo "hopeup chain $T" ;;
+  esac
 }
+
+# Optional: only if a local LLM is present AND the user opted in.
+have_llm(){ [ "${HOPEUP_AI_USE_LLM:-0}" = "1" ] && command -v ollama >/dev/null 2>&1 \
+            && ollama list 2>/dev/null | grep -q "${MODEL%%:*}"; }
+
+# Pull matching external cheatsheet text (best-effort, never fatal).
+sheet_for(){
+  [ -d "$SHEETS" ] || return 0
+  local key="$1" f
+  for f in "$SHEETS/$key".md "$SHEETS"/*"$key"*.md; do
+    [ -f "$f" ] && { printf '\n%s── more in %s ──%s\n' "$D" "$(basename "$f")" "$R"; sed -n '1,40p' "$f"; return 0; }
+  done
+  return 0
+}
+
+answer(){
+  local q="$1" key
+  key=$(classify "$q"); [ -z "$key" ] && key="chain"
+  if have_llm; then
+    local ctx; ctx=$(kb_block "$key" 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g')
+    printf 'You are HOPEUP, an assistant for AUTHORIZED penetration testing only. Prefer exact copy-paste commands. Reference:\n%s\n\nQuestion: %s\n' "$ctx" "$q" | ollama run "$MODEL" 2>/dev/null && return
+  fi
+  kb_block "$key" 2>/dev/null || kb_block chain
+  sheet_for "$key"
+}
+
+cmd_only(){
+  local q="$1" key; key=$(classify "$q"); [ -z "$key" ] && key="chain"
+  kb_cmd "$key"
+}
+
+# --------------------------- entry point -----------------------------------
+if [ "${1:-}" = "--cmd" ]; then
+  shift; q="${1:-}"; [ "${2:-}" ] && T="$2"
+  cmd_only "$q"; exit 0
+fi
 
 if [ $# -gt 0 ]; then
-  ask "$*"
+  answer "$*"
 else
-  echo "${G}HOPEUP AI${RST} ${D}— offline assistant. Authorized testing only. Ctrl-D to exit.${RST}"
-  while IFS= read -r -p "$(printf '%s? %s' "$G" "$RST")" line; do
+  printf '%sHOPEUP AI%s %s— offline assistant · authorized testing only · Ctrl-D to exit%s\n' "$G$B" "$R" "$D" "$R"
+  while IFS= read -r -p "$(printf '%s? %s' "$G" "$R")" line; do
     [ -z "$line" ] && continue
-    ask "$line"
+    answer "$line"
+    printf '\n'
   done
 fi

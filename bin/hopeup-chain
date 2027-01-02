@@ -90,7 +90,7 @@ ask_ai(){ # $1 = prompt ; prints AI guidance (offline-safe via hopeup-ai)
   if command -v hopeup-ai >/dev/null 2>&1; then
     hopeup-ai "$1"
   else
-    printf '%s(install the local AI with: ollama pull llama3.2 — showing built-in guidance instead)%s\n' "$GRY" "$R"
+    printf '%s(offline guidance unavailable — hopeup-ai not on PATH)%s\n' "$GRY" "$R"
   fi
 }
 

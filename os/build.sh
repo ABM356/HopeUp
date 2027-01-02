@@ -59,9 +59,11 @@ KALI_KR="/usr/share/keyrings/kali-archive-keyring.gpg"
 if [ -f "$KALI_KR" ] && command -v gpg >/dev/null; then
   gpg --no-default-keyring --keyring "$KALI_KR" --armor --export > config/archives/kali.key.chroot 2>/dev/null || true
   printf 'deb %s kali-rolling main contrib non-free non-free-firmware\n' "$MIRROR" > config/archives/kali.list.chroot
-  cp config/archives/kali.key.chroot config/archives/kali.key.binary 2>/dev/null || true
-  cp config/archives/kali.list.chroot config/archives/kali.list.binary 2>/dev/null || true
-  echo "    Kali key exported to config/archives/"
+  # NOTE: deliberately NO *.binary copies. The installed image already gets the
+  # kali-rolling line in /etc/apt/sources.list plus the kali-archive-keyring
+  # package; adding kali.list.binary would duplicate the source and make
+  # `apt update` warn "Target ... is configured multiple times".
+  echo "    Kali key exported for the build chroot (config/archives/)"
 else
   echo "    WARN: $KALI_KR not found — installing kali-archive-keyring:"
   echo "          sudo apt install -y kali-archive-keyring   then re-run."

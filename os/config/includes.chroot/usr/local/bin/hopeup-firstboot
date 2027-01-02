@@ -1,15 +1,10 @@
 #!/usr/bin/env bash
-# Enable the offline AI assistant. If the model was baked into the ISO this is a
-# no-op; otherwise it pulls the model once (the only step that needs network).
-set -e
-. /etc/hopeup/ai.env 2>/dev/null || HOPEUP_AI_MODEL="llama3.2:3b"
-MODEL="${HOPEUP_AI_MODEL:-llama3.2:3b}"
-command -v ollama >/dev/null || { echo "Ollama not found"; exit 1; }
-sudo systemctl enable --now ollama 2>/dev/null || (ollama serve &>/dev/null &) ; sleep 2
-if [ "${HOPEUP_AI_BAKED:-0}" = "1" ] && ollama list 2>/dev/null | grep -q "${MODEL%%:*}"; then
-  echo "✅ Local AI already baked in ($MODEL). Try:  hopeup-ai \"how do I kerberoast?\""
-  exit 0
-fi
-echo "Pulling local AI model: $MODEL (stays on this machine)…"
-ollama pull "$MODEL"
-echo "✅ Local AI ready.  Try:  hopeup-ai \"how do I kerberoast?\""
+# HOPEUP first-boot notice. The AI assistant is fully OFFLINE and needs no model
+# download, so there is nothing to fetch here — this just greets the user.
+set -u
+echo "✅ HOPEUP ready. The offline AI needs no download. Try:"
+echo "     hopeup ai \"how do I find subdomains?\""
+echo "     hopeup chain TARGET     # guided, AI-led engagement"
+# (Optional, only on a disk-installed system with spare space: you may add a
+#  local LLM later with Ollama and set HOPEUP_AI_USE_LLM=1 to have it elaborate.)
+exit 0

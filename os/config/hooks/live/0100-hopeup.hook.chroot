@@ -2,10 +2,9 @@
 set -e
 # default shell -> zsh for the live user
 command -v zsh >/dev/null && chsh -s "$(command -v zsh)" 2>/dev/null || true
-# install Ollama (local AI runtime) at build time; model is pulled on first online boot
-if ! command -v ollama >/dev/null 2>&1; then
-  curl -fsSL https://ollama.com/install.sh | sh || echo "ollama install deferred to first boot"
-fi
-# starship prompt
-command -v starship >/dev/null 2>&1 || curl -fsSL https://starship.rs/install.sh | sh -s -- -y || true
-echo "HOPEUP OS provisioning complete."
+# NOTE: we intentionally do NOT download Ollama or a multi-GB model here.
+#   * it needs hosts outside the build allowlist,
+#   * it inflates the ISO and fills the live overlay (the "no space" problem),
+#   * and HOPEUP's AI (hopeup-ai) is fully offline and needs neither.
+# starship is optional; the zsh prompt already works without it.
+echo "HOPEUP OS provisioning complete (offline AI, no model download)."

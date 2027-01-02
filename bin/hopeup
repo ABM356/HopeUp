@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # HOPEUP control CLI — the friendly front door.
-set -euo pipefail
+set -u
 ROOT="${HOPEUP_ROOT:-/opt/hopeup}"
 C_P='\033[38;2;25;230;200m'; C_R='\033[38;2;255;86;86m'; C_M='\033[38;2;120;140;165m'
 C_V='\033[38;2;124;77;255m'; C_W='\033[38;2;224;236;247m'; C_B='\033[1m'; C_0='\033[0m'
@@ -30,9 +30,11 @@ dashboard(){
 hopeup_do(){
   local intent="$*"
   [ -z "$intent" ] && { printf "usage: ${C_P}hopeup do${C_0} \"what you want to accomplish\"\n"; return 1; }
-  local tgt="${TARGET:-SET TARGET FIRST}"
+  local tgt="${TARGET:-TARGET}"
   printf "${C_M}# goal:${C_0} %s   ${C_M}# target:${C_0} %s\n" "$intent" "$tgt"
-  hopeup-ai "Output ONLY the single best shell command (no prose, no markdown, no backticks) for AUTHORIZED penetration testing of target '$tgt' to accomplish: $intent"
+  local cmd; cmd="$(TARGET="$tgt" hopeup-ai --cmd "$intent" "$tgt")"
+  printf "${C_P}%s${C_0}\n" "$cmd"
+  printf "${C_M}# edit as needed, then copy-run. Full walkthrough:  hopeup ai \"%s\"${C_0}\n" "$intent"
 }
 
 usage(){
@@ -82,11 +84,14 @@ case "${1:-}" in
     esac ;;
   cheat|sheet)
     t="${2:-}"; f="$ROOT/education/cheatsheets/${t}.md"
-    [ -f "$f" ] && { command -v glow >/dev/null && glow -p "$f" || { command -v batcat >/dev/null && batcat "$f" || cat "$f"; }; } \
-                || { echo "Cheatsheets (hopeup sheet NAME):"; ls "$ROOT/education/cheatsheets/" | sed 's/.md$//' | sed 's/^/  /'; } ;;
-  ai)
-    printf "  Chat UI  ${C_P}http://localhost:3000${C_0}\n  API      http://localhost:11434\n"
-    command -v ollama >/dev/null && ollama list 2>/dev/null || echo "  (start the stack: docker compose up -d)" ;;
+    if [ -f "$f" ]; then
+      command -v glow >/dev/null && glow -p "$f" || { command -v batcat >/dev/null && batcat "$f" || cat "$f"; }
+    elif [ -n "$t" ]; then
+      exec hopeup-ai "$t"                 # no file? the offline AI answers the topic
+    else
+      printf "usage: ${C_P}hopeup sheet TOPIC${C_0}   e.g. recon, scan, web, sqli, passwords, ad, privesc, anon\n"
+    fi ;;
+  ai)   shift; exec hopeup-ai "$@" ;;     # hopeup ai "question"  (offline, no model needed)
   engage)
     case "${2:-}" in
       new)  d="$HOME/workspace/engagements/${3:?client name}-$(date +%Y%m%d)"
