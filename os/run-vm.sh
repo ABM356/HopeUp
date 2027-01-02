@@ -2,12 +2,13 @@
 # One-command launcher for the HOPEUP OS VM — no glob/quoting headaches.
 #   ./run-vm.sh            boot the live ISO + attach the disk (install-ready)
 #   ./run-vm.sh live       boot the live ISO only (quick look, no disk)
-# Picks the newest ISO/qcow2 in dist/ automatically. Widescreen 1280x720,
-# widescreen via the qxl-vga QEMU device (kernel DRM), spice-vdagent clipboard.
+# Picks the newest ISO/qcow2 in dist/ automatically. Renders at 1920x1080 via
+# qxl-vga (kernel DRM); gtk zoom-to-fit scales fullscreen cleanly (no smearing).
 set -euo pipefail
 cd "$(dirname "$0")"
 RAM="${VM_RAM:-4096}"
-XRES="${VM_XRES:-1280}"; YRES="${VM_YRES:-720}"
+# Default to 1080p so fullscreen on this FHD laptop is ~1:1 (no ugly upscaling).
+XRES="${VM_XRES:-1920}"; YRES="${VM_YRES:-1080}"
 
 ISO="$(ls -t dist/hopeup-os-*-amd64.hybrid.iso 2>/dev/null | head -1 || true)"
 [ -n "$ISO" ] || { echo "No ISO in dist/ — run ./build.sh first."; exit 1; }
@@ -32,7 +33,7 @@ fi
 SSHPORT="${VM_SSH_PORT:-2222}"
 CMD=(qemu-system-x86_64 "${ACCEL[@]}" -m "$RAM" -smp 2
      -device "qxl-vga,xres=${XRES},yres=${YRES}"
-     -display gtk,grab-on-hover=off
+     -display gtk,zoom-to-fit=on,grab-on-hover=off
      -netdev "user,id=n0,hostfwd=tcp::${SSHPORT}-:22"
      -device virtio-net-pci,netdev=n0)
 
