@@ -31,6 +31,18 @@ if [ -f "$REPO/os/terminal/zshrc" ]; then
   echo "  ok: ~/.zshrc (new prompt — open a NEW terminal to see it)"
 fi
 
+# Terminal: enable copy-on-select (select text = copied; paste = Ctrl+Shift+V)
+QT="$H/.config/qterminal.org/qterminal.ini"
+mkdir -p "$(dirname "$QT")" 2>/dev/null
+if [ -f "$QT" ]; then
+  grep -q '^CopyOnSelect=' "$QT" && sed -i 's/^CopyOnSelect=.*/CopyOnSelect=true/' "$QT" \
+    || sed -i '0,/^\[General\]/s//[General]\nCopyOnSelect=true/' "$QT"
+else
+  printf '[General]\nCopyOnSelect=true\nAskOnExit=false\n' > "$QT"
+fi
+chown -R "$U:$U" "$(dirname "$QT")" 2>/dev/null
+echo "  ok: terminal copy-on-select (select text to copy, Ctrl+Shift+V to paste)"
+
 # Kill the duplicate apt source (the 'configured multiple times' warning)
 rm -f /etc/apt/sources.list.d/kali.list 2>/dev/null && echo "  ok: removed duplicate apt source"
 

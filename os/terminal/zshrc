@@ -22,8 +22,9 @@ zstyle ':completion:*' list-colors ''
 # paste so pasted text is inserted as one block, never re-interpreted.
 setopt prompt_subst
 autoload -Uz bracketed-paste-magic 2>/dev/null && zle -N bracketed-paste bracketed-paste-magic 2>/dev/null
-if command -v starship >/dev/null 2>&1; then
-  eval "$(starship init zsh)"
+# ALWAYS use the fast native prompt (never starship). Starship's 2-line prompt
+# plus a slow VM was causing the cursor to overlap letters and typing to lag.
+if false; then :
 else
   PROMPT='%B%F{51}%n%f%F{240}@%f%F{45}%m%f %F{244}%1~%f %F{51}❯%f%b '
   RPROMPT='%(?..%F{203}✗%?%f)'
@@ -62,6 +63,11 @@ alias hack='tmux new -s hack \; split-window -h \; split-window -v \; select-pan
 
 # Colorful commands as you type (valid=teal, unknown=red) + grey suggestions.
 # (Load autosuggestions first, syntax-highlighting LAST — it must be last.)
+# Perf: async suggestions + manual rebind so each keystroke is instant even on a
+# slow 2-core VM (this fixes the 'space doesn't register / typing lags' feel).
+ZSH_AUTOSUGGEST_USE_ASYNC=1
+ZSH_AUTOSUGGEST_MANUAL_REBIND=1
+ZSH_AUTOSUGGEST_BUFFER_MAX_SIZE=20
 [ -r /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh ] && \
   source /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh
 ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE='fg=#5b7a99'
