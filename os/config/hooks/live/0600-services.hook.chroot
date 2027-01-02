@@ -10,6 +10,23 @@ if command -v systemctl >/dev/null 2>&1; then
     systemctl enable spice-vdagentd.service 2>/dev/null || true
 fi
 
+# Generate SSH host keys now, or sshd refuses to start in the live session and
+# every connection is "reset by peer". Regenerate at first boot too, in case
+# live-config strips them, so `ssh hopeup@localhost -p 2222` works immediately.
+ssh-keygen -A 2>/dev/null || true
+cat > /etc/systemd/system/hopeup-sshkeys.service <<'EOF'
+[Unit]
+Description=HOPEUP: ensure SSH host keys exist before sshd
+Before=ssh.service
+ConditionPathExistsGlob=!/etc/ssh/ssh_host_*_key
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/ssh-keygen -A
+[Install]
+WantedBy=multi-user.target
+EOF
+systemctl enable hopeup-sshkeys.service 2>/dev/null || true
+
 # Allow password SSH for the brand user (local demo VM; forwarded to localhost).
 mkdir -p /etc/ssh/sshd_config.d
 cat > /etc/ssh/sshd_config.d/10-hopeup.conf <<'EOF'
