@@ -7,8 +7,10 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 RAM="${VM_RAM:-4096}"
-# Default to 1080p so fullscreen on this FHD laptop is ~1:1 (no ugly upscaling).
-XRES="${VM_XRES:-1920}"; YRES="${VM_YRES:-1080}"
+# Render at 1280x720 so fonts/icons are BIG and readable, then zoom-to-fit
+# scales it up to fill the screen smoothly. Want it sharper/smaller? e.g.
+#   VM_XRES=1600 VM_YRES=900 ./run-vm.sh   (bigger number = smaller UI)
+XRES="${VM_XRES:-1280}"; YRES="${VM_YRES:-720}"
 
 ISO="$(ls -t dist/hopeup-os-*-amd64.hybrid.iso 2>/dev/null | head -1 || true)"
 [ -n "$ISO" ] || { echo "No ISO in dist/ — run ./build.sh first."; exit 1; }
