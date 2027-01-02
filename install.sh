@@ -1,0 +1,41 @@
+#!/bin/sh
+# HOPEUP bootstrap / self-update.
+# Run this INSIDE HOPEUP OS to pull the latest CLI, offline AI and terminal
+# WITHOUT rebuilding the ISO. One line to type (no copy-paste needed):
+#
+#   curl -sL https://raw.githubusercontent.com/ABM356/HopeUp/main/install.sh | sudo bash
+#
+set -u
+REPO=/opt/hopeup/src
+echo "[*] HOPEUP bootstrap — fetching the latest CLI"
+
+command -v git >/dev/null 2>&1 || { apt-get update >/dev/null 2>&1; apt-get install -y git >/dev/null 2>&1; }
+
+if [ -d "$REPO/.git" ]; then
+  git -C "$REPO" pull --ff-only 2>/dev/null || true
+else
+  mkdir -p "$(dirname "$REPO")"
+  git clone --depth 1 https://github.com/ABM356/HopeUp "$REPO" || {
+    echo "[x] clone failed — check network (the VM needs internet)."; exit 1; }
+fi
+
+# HOPEUP commands + offline AI
+install -m755 "$REPO"/bin/hopeup*            /usr/local/bin/ 2>/dev/null && echo "  ok: commands -> /usr/local/bin"
+[ -f "$REPO/os/ai/hopeup-ai" ] && install -m755 "$REPO/os/ai/hopeup-ai" /usr/local/bin/hopeup-ai && echo "  ok: offline AI"
+
+# Shell experience (prompt/aliases/welcome) for the real user + future users
+U="${SUDO_USER:-hopeup}"; H="$(getent passwd "$U" 2>/dev/null | cut -d: -f6)"; [ -n "$H" ] || H="/home/$U"
+if [ -f "$REPO/os/terminal/zshrc" ]; then
+  cp "$REPO/os/terminal/zshrc" "$H/.zshrc" 2>/dev/null && chown "$U:$U" "$H/.zshrc" 2>/dev/null
+  cp "$REPO/os/terminal/zshrc" /etc/skel/.zshrc 2>/dev/null || true
+  echo "  ok: ~/.zshrc (new prompt — open a NEW terminal to see it)"
+fi
+
+# Kill the duplicate apt source (the 'configured multiple times' warning)
+rm -f /etc/apt/sources.list.d/kali.list 2>/dev/null && echo "  ok: removed duplicate apt source"
+
+# Enable SSH so you get reliable copy-paste from your host terminal
+apt-get install -y openssh-server >/dev/null 2>&1 && systemctl enable --now ssh 2>/dev/null \
+  && echo "  ok: SSH on (from your laptop:  ssh hopeup@localhost -p 2222)"
+
+echo "[/] Done. Open a NEW terminal, then run:  hopeup doctor"
