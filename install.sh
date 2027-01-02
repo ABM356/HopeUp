@@ -12,7 +12,10 @@ echo "[*] HOPEUP bootstrap — fetching the latest CLI"
 command -v git >/dev/null 2>&1 || { apt-get update >/dev/null 2>&1; apt-get install -y git >/dev/null 2>&1; }
 
 if [ -d "$REPO/.git" ]; then
-  git -C "$REPO" pull --ff-only 2>/dev/null || true
+  # Force to the latest main even if the local clone diverged or is shallow.
+  git -C "$REPO" fetch --depth 1 origin main 2>/dev/null \
+    && git -C "$REPO" reset --hard origin/main 2>/dev/null \
+    || git -C "$REPO" pull --ff-only 2>/dev/null || true
 else
   mkdir -p "$(dirname "$REPO")"
   git clone --depth 1 https://github.com/ABM356/HopeUp "$REPO" || {
