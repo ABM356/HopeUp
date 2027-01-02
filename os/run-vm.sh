@@ -31,9 +31,13 @@ if pgrep -f "qemu-system-x86_64.*hopeup-os" >/dev/null 2>&1; then
 fi
 
 SSHPORT="${VM_SSH_PORT:-2222}"
+# Start in real fullscreen by default so HOPEUP fills the whole laptop screen
+# (no host panel, no QEMU menu bar, no side bars). zoom-to-fit keeps it crisp.
+# Run  WINDOWED=1 ./run-vm.sh  if you want it in a window instead.
+FS=(); [ "${WINDOWED:-0}" = "1" ] || FS=(-full-screen)
 CMD=(qemu-system-x86_64 "${ACCEL[@]}" -m "$RAM" -smp 2
      -device "qxl-vga,xres=${XRES},yres=${YRES}"
-     -display gtk,zoom-to-fit=on,grab-on-hover=off
+     -display gtk,zoom-to-fit=on,grab-on-hover=off "${FS[@]}"
      -netdev "user,id=n0,hostfwd=tcp::${SSHPORT}-:22"
      -device virtio-net-pci,netdev=n0)
 
