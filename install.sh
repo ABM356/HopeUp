@@ -34,6 +34,17 @@ if [ -f "$REPO/os/terminal/zshrc" ]; then
   echo "  ok: ~/.zshrc (new prompt — open a NEW terminal to see it)"
 fi
 
+# Fastfetch: compact logo + trimmed info so the welcome banner never wraps.
+FF_SRC="$REPO/os/config/includes.chroot/etc/skel/.config/fastfetch/config.jsonc"
+LOGO_SRC="$REPO/os/config/includes.chroot/etc/hopeup/logo.txt"
+if [ -f "$LOGO_SRC" ] && [ -f "$FF_SRC" ]; then
+  install -D -m644 "$LOGO_SRC" /etc/hopeup/logo.txt 2>/dev/null
+  install -D -m644 "$FF_SRC" "$H/.config/fastfetch/config.jsonc" 2>/dev/null
+  install -D -m644 "$FF_SRC" /etc/skel/.config/fastfetch/config.jsonc 2>/dev/null
+  chown -R "$U:$U" "$H/.config/fastfetch" 2>/dev/null
+  echo "  ok: compact welcome banner (no more wrapping)"
+fi
+
 # Terminal: enable copy-on-select (select text = copied; paste = Ctrl+Shift+V)
 QT="$H/.config/qterminal.org/qterminal.ini"
 mkdir -p "$(dirname "$QT")" 2>/dev/null
