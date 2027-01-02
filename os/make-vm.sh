@@ -3,12 +3,18 @@
 #   ./make-vm.sh dist/hopeup-os-<ver>-amd64.hybrid.iso
 # Produces a qcow2 disk and (if VBoxManage present) an .ova appliance.
 set -euo pipefail
-ISO="${1:?usage: make-vm.sh <iso>}"
+# Accept one ISO, a glob, or several; always use the NEWEST match so a leftover
+# old ISO can never be selected.
+[ "$#" -ge 1 ] || { echo "usage: make-vm.sh <iso-or-glob>"; exit 1; }
+ISO="$(ls -t "$@" 2>/dev/null | head -1 || true)"
+[ -n "$ISO" ] && [ -f "$ISO" ] || { echo "No ISO matched: $* — run ./build.sh first."; exit 1; }
 OUT="$(dirname "$ISO")"; NAME="$(basename "$ISO" .hybrid.iso)"
 SIZE="${VM_DISK_SIZE:-30G}"; RAM="${VM_RAM:-4096}"
+echo "==> Using ISO: $ISO"
 
 command -v qemu-img >/dev/null || { echo "Install qemu-utils"; exit 1; }
 echo "==> Creating qcow2 disk (${SIZE})"
+rm -f "${OUT}/${NAME}.qcow2"     # overwrite any stale disk from a prior build
 qemu-img create -f qcow2 "${OUT}/${NAME}.qcow2" "${SIZE}"
 echo "    Boot/install with (widescreen, auto-resizes to the window):"
 echo "    qemu-system-x86_64 -enable-kvm -m ${RAM} -smp 2 \\"

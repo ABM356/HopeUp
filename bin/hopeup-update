@@ -1,16 +1,45 @@
 #!/usr/bin/env bash
-# hopeup update — refresh HOPEUP (tools + the HOPEUP project) like Kali updates.
-set -uo pipefail
-echo "[*] Updating system packages (sudo)..."
-sudo apt-get update && sudo apt-get -y upgrade
+# hopeup update — refresh HOPEUP's own CLI (fast) and, optionally, system packages.
+#
+# FAST self-update WITHOUT rebuilding the ISO — pull the latest HOPEUP commands
+# straight into /usr/local/bin from a git clone:
+#
+#   git clone https://github.com/ABM356/HopeUp /tmp/HopeUp
+#   HOPEUP_SRC=/tmp/HopeUp hopeup update --cli
+#
+#   --cli     only update the HOPEUP CLI from the clone (no apt)  [fast]
+#   (default) update the CLI from the clone AND run apt upgrade
+set -u
+MODE="${1:-all}"
+
 REPO="${HOPEUP_SRC:-/opt/hopeup/src}"
-if [ -d "$REPO/.git" ]; then
-  echo "[*] Updating HOPEUP project at $REPO..."
-  git -C "$REPO" pull --ff-only && \
-  sudo install -m755 "$REPO"/bin/hopeup* /usr/local/bin/ && \
-  sudo cp -r "$REPO"/education "$REPO"/engagements "$REPO"/ai "$REPO"/packages /opt/hopeup/ && \
-  echo "[*] HOPEUP CLI + content updated."
-else
-  echo "[i] HOPEUP source not found at $REPO. Set HOPEUP_SRC to your git clone to self-update the CLI."
-fi
+update_cli(){
+  if [ ! -d "$REPO/.git" ]; then
+    echo "[i] No git clone at '$REPO'."
+    echo "    Get the latest CLI without a rebuild:"
+    echo "      git clone https://github.com/ABM356/HopeUp /tmp/HopeUp"
+    echo "      HOPEUP_SRC=/tmp/HopeUp hopeup update --cli"
+    return 1
+  fi
+  echo "[*] Updating HOPEUP CLI from $REPO …"
+  git -C "$REPO" pull --ff-only 2>/dev/null || echo "    (git pull skipped — using the clone as-is)"
+  # The commands themselves:
+  sudo install -m755 "$REPO"/bin/hopeup*            /usr/local/bin/ 2>/dev/null && echo "    ✔ commands → /usr/local/bin"
+  # The offline AI:
+  [ -f "$REPO/os/ai/hopeup-ai" ] && sudo install -m755 "$REPO/os/ai/hopeup-ai" /usr/local/bin/hopeup-ai && echo "    ✔ offline AI"
+  # The shell experience (prompt/aliases/welcome) for this user:
+  if [ -f "$REPO/os/terminal/zshrc" ]; then
+    install -m644 "$REPO/os/terminal/zshrc" "$HOME/.zshrc" && echo "    ✔ ~/.zshrc (open a new terminal to see it)"
+  fi
+  echo "[✓] CLI updated. Open a NEW terminal, then try:  hopeup ai \"where do I start\""
+}
+
+case "$MODE" in
+  --cli|cli) update_cli ;;
+  *)
+    echo "[*] Updating system packages (sudo)…"
+    sudo apt-get update && sudo apt-get -y full-upgrade || echo "    (apt step had issues — continuing)"
+    update_cli || true
+    ;;
+esac
 echo "[✓] Update complete."

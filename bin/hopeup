@@ -139,10 +139,15 @@ case "${1:-}" in
       [ -f "$HOME/.hopeup/registry.txt" ] && cat "$HOME/.hopeup/registry.txt" || echo "No extra tools yet. Add one: hopeup install GITHUB-URL"
       exit 0
     fi
-    for l in "$ROOT/packages/"*.list; do
-      [ -n "${2:-}" ] && [[ "$l" != *"$2"* ]] && continue
-      printf "${C_P}%s${C_0}\n" "$(basename "$l" .list)"; grep -vE '^\s*(#|$)' "$l" | sed 's/^/  /'
-    done ;;
+    printf "${C_B}${C_P}HOPEUP toolset${C_0} — full risk-tiered A→Z list:  ${C_P}hopeup arsenal${C_0}\n"; hr
+    printf "  presence check (green = installed):\n"
+    for t in nmap masscan rustscan sqlmap nikto ffuf feroxbuster gobuster hydra hashcat john \
+             msfconsole nxc bloodhound-python responder aircrack-ng wireshark tshark tcpdump \
+             tor torsocks proxychains4 macchanger; do
+      if command -v "$t" >/dev/null 2>&1; then printf "  ${C_P}●${C_0} %s\n" "$t"; else printf "  ${C_R}○${C_0} %s  ${C_M}(hopeup install apt:%s)${C_0}\n" "$t" "$t"; fi
+    done
+    [ -s /var/log/hopeup-skipped.txt ] && printf "\n  ${C_M}skipped at build: %s${C_0}\n" "$(tr '\n' ' ' </var/log/hopeup-skipped.txt)"
+    true ;;
   menu)     exec hopeup-menu ;;
   term)     exec hopeup-term ;;
   ai-pane)  exec hopeup-ai-pane ;;

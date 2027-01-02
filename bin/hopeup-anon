@@ -1,17 +1,43 @@
 #!/usr/bin/env bash
-# hopeup anon — privacy routing for research: Tor status/IP, route a command via Tor,
-# or connect a VPN. Legal privacy & authorized-research use only.
-set -uo pipefail
+# hopeup anon — privacy routing for research: Tor status/IP, route a command via
+# Tor, or connect a VPN. Legal privacy & authorized-research use only.
+set -u
+
+ensure_tor(){
+  # Make sure Tor's SOCKS port (9050) is actually up before routing through it.
+  if (exec 3<>/dev/tcp/127.0.0.1/9050) 2>/dev/null; then exec 3>&- 2>/dev/null; return 0; fi
+  echo "Starting Tor…"
+  sudo systemctl start tor 2>/dev/null || (setsid tor >/dev/null 2>&1 &)
+  local i
+  for i in $(seq 1 15); do
+    if (exec 3<>/dev/tcp/127.0.0.1/9050) 2>/dev/null; then exec 3>&- 2>/dev/null; echo "Tor is up."; return 0; fi
+    sleep 1
+  done
+  echo "Tor did not come up — install/start it:  sudo systemctl start tor"; return 1
+}
+
 case "${1:-status}" in
   status)
-    echo "Public IP: $(curl -s https://api.ipify.org 2>/dev/null || echo '?')"
-    systemctl is-active tor >/dev/null 2>&1 && echo "Tor: running" || echo "Tor: stopped (sudo systemctl start tor)"
+    echo "Public IP: $(curl -s --max-time 6 https://api.ipify.org 2>/dev/null || echo '?')"
+    if (exec 3<>/dev/tcp/127.0.0.1/9050) 2>/dev/null; then exec 3>&-; echo "Tor: running (SOCKS 9050)"; else echo "Tor: stopped  (start it:  hopeup anon start)"; fi
     ;;
-  ip) curl -s https://api.ipify.org && echo ;;
-  tor-ip) command -v torsocks >/dev/null && torsocks curl -s https://api.ipify.org && echo || echo "install tor + torsocks" ;;
-  run) shift; command -v torsocks >/dev/null && exec torsocks "$@" || { echo "install torsocks"; exit 1; } ;;
-  start) sudo systemctl start tor && echo "Tor started" ;;
-  stop)  sudo systemctl stop tor && echo "Tor stopped" ;;
+  ip) curl -s --max-time 6 https://api.ipify.org && echo ;;
+  tor-ip)
+    ensure_tor || exit 1
+    command -v torsocks >/dev/null && { torsocks curl -s --max-time 15 https://api.ipify.org; echo; } || echo "install torsocks" ;;
+  run)
+    shift
+    [ "$#" -ge 1 ] || { echo "usage: hopeup anon run CMD …   e.g. hopeup anon run curl ifconfig.me"; exit 1; }
+    command -v torsocks >/dev/null || { echo "install torsocks (apt install tor torsocks)"; exit 1; }
+    ensure_tor || exit 1
+    # Accept either  run curl ifconfig.me   or   run "curl ifconfig.me"
+    if [ "$#" -eq 1 ] && printf '%s' "$1" | grep -q '[[:space:]]'; then
+      exec torsocks sh -c "$1"
+    else
+      exec torsocks "$@"
+    fi ;;
+  start) sudo systemctl start tor 2>/dev/null || (setsid tor >/dev/null 2>&1 &); ensure_tor ;;
+  stop)  sudo systemctl stop tor 2>/dev/null || pkill -x tor; echo "Tor stopped" ;;
   vpn)   f="${2:?usage: hopeup anon vpn CONFIG.OVPN}"; sudo openvpn --config "$f" ;;
-  *) echo "usage: hopeup anon [status|ip|tor-ip|run CMD|start|stop|vpn FILE.OVPN]";;
+  *) echo "usage: hopeup anon [status|ip|tor-ip|run CMD…|start|stop|vpn FILE.OVPN]";;
 esac

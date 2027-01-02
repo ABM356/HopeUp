@@ -15,8 +15,19 @@ autoload -Uz colors && colors
 zstyle ':completion:*' menu select
 zstyle ':completion:*' list-colors ''
 
-# prompt
-command -v starship >/dev/null 2>&1 && eval "$(starship init zsh)"
+# prompt — native zsh, single line, WIDTH-SAFE.
+# %F{}/%f and %(?..) are non-printing to the line editor, so the cursor position
+# is always correct. A single-line prompt avoids the redraw/overwrite glitches
+# that multi-line prompts hit with paste + autosuggestions. Enable bracketed
+# paste so pasted text is inserted as one block, never re-interpreted.
+setopt prompt_subst
+autoload -Uz bracketed-paste-magic 2>/dev/null && zle -N bracketed-paste bracketed-paste-magic 2>/dev/null
+if command -v starship >/dev/null 2>&1; then
+  eval "$(starship init zsh)"
+else
+  PROMPT='%B%F{51}%n%f%F{240}@%f%F{45}%m%f %F{244}%1~%f %F{51}❯%f%b '
+  RPROMPT='%(?..%F{203}✗%?%f)'
+fi
 
 # fzf (handle new and old versions without printing errors)
 if command -v fzf >/dev/null 2>&1; then

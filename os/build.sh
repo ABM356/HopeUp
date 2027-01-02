@@ -9,7 +9,7 @@
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
-VER="${HOPEUP_VERSION:-$(date +%Y.%m.%d)}"
+VER="${HOPEUP_VERSION:-$(date +%Y.%m.%d-%H%M)}"   # time included: every build is unique
 ARCH="${ARCH:-amd64}"
 WORK="${HERE}/.build"
 DIST="${HERE}/dist"
@@ -30,7 +30,15 @@ else
 fi
 
 echo "==> Preparing live-build workspace"
-rm -rf "$WORK"; mkdir -p "$WORK" "$DIST"; cd "$WORK"
+rm -rf "$WORK"; mkdir -p "$WORK" "$DIST"
+# Remove previous HOPEUP images so a stale ISO/qcow2 can never be picked up by
+# make-vm.sh / run-vm.sh after a failed or repeated build. (Build logs are kept.)
+if ls "$DIST"/hopeup-os-*.hybrid.iso "$DIST"/hopeup-os-*.qcow2 >/dev/null 2>&1; then
+  echo "    Clearing old images from dist/ (so only THIS build remains):"
+  ls -1 "$DIST"/hopeup-os-*.hybrid.iso "$DIST"/hopeup-os-*.qcow2 2>/dev/null | sed 's/^/      rm /'
+  rm -f "$DIST"/hopeup-os-*.hybrid.iso "$DIST"/hopeup-os-*.qcow2
+fi
+cd "$WORK"
 
 lb config \
   --distribution kali-rolling \
