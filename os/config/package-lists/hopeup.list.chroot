@@ -1,39 +1,19 @@
-# HOPEUP OS package set — authorized security testing, learning & defense.
-# Desktop + base
+# HOPEUP OS — BASE package set only (these are stable and always resolve, so
+# the build never aborts here). The security TOOLS are installed best-effort by
+# the hook config/hooks/live/0200-tools.hook.chroot, where a missing/renamed
+# package is skipped and logged instead of killing the whole build.
+#
+# Desktop + shell + base
 kali-desktop-xfce
 zsh zsh-syntax-highlighting zsh-autosuggestions grc
-tmux git curl wget vim neovim jq ripgrep fzf bat
+tmux git curl wget vim jq ripgrep fzf bat
 fonts-firacode fonts-powerline
-# Remote access + clipboard helpers (SSH gives host-terminal copy/paste)
+# Remote access + clipboard (SSH gives host-terminal copy/paste)
 openssh-server xclip xsel
-# Recon / scanning
-nmap masscan rustscan dnsutils whois theharvester recon-ng
-amass subfinder httpx-toolkit feroxbuster gobuster
-# Web
-burpsuite zaproxy sqlmap nikto whatweb wfuzz ffuf
-# Exploitation / post
-metasploit-framework netcat-traditional socat
-# Passwords / hashes
-# (seclists is ~1.5 GB — omitted to keep the image small and the live overlay
-#  free. Add it any time with:  hopeup install apt:seclists )
-hashcat john hydra wordlists
-# Active Directory / Windows
-bloodhound.py netexec impacket-scripts responder
-# Wireless (authorized)
-aircrack-ng
-# Blue team / forensics / monitoring
-# (zeek omitted: its kali-rolling build pins libc6 (< 2.38), uninstallable on
-#  current Kali. suricata + wireshark/tshark + tcpdump cover network monitoring.)
-wireshark tshark tcpdump suricata
-# Privacy (protect tester + client data)
-tor torsocks proxychains4 macchanger
-# Hardening / privacy / UX
-ufw apparmor apparmor-utils network-manager fastfetch
-# VM guest tools — clipboard/resize under QEMU/SPICE. (xserver-xorg-video-qxl
-# was dropped: it's obsolete in Kali/Debian — the kernel modesetting/qxl DRM
-# driver handles the display now, and its absence aborted the whole build.)
+# Network + hardening + UX
+network-manager ufw fastfetch
+# VM guest tools (clipboard/resize under QEMU/SPICE)
 spice-vdagent qemu-guest-agent
 # Boot splash + live wallpaper runtime
 plymouth plymouth-label python3-gi python3-gi-cairo gir1.2-gtk-3.0
-# Local AI: HOPEUP's assistant (hopeup ai / hopeup do / the chain copilot) is
-# fully OFFLINE and needs no package and no model download. Nothing to install.
+# Local AI: HOPEUP's assistant is fully OFFLINE — no package, no model download.

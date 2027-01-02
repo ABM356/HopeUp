@@ -1,0 +1,38 @@
+#!/bin/sh
+# HOPEUP security toolset — installed BEST-EFFORT.
+# Each package is installed on its own; if one is missing or renamed in Kali,
+# it is skipped and logged to /var/log/hopeup-skipped.txt and the build still
+# completes. This is what stops a single bad package from aborting everything.
+set -u
+export DEBIAN_FRONTEND=noninteractive
+
+TOOLS="
+nmap masscan rustscan dnsutils whois theharvester recon-ng
+amass subfinder httpx-toolkit feroxbuster gobuster
+burpsuite zaproxy sqlmap nikto whatweb wfuzz ffuf
+metasploit-framework netcat-traditional socat
+hashcat john hydra wordlists
+bloodhound.py netexec impacket-scripts responder
+aircrack-ng
+wireshark tshark tcpdump suricata
+tor torsocks proxychains4 macchanger
+apparmor apparmor-utils neovim
+"
+
+apt-get update >/dev/null 2>&1 || true
+SKIP=/var/log/hopeup-skipped.txt
+: > "$SKIP"
+ok=0; skipped=0
+for t in $TOOLS; do
+  [ -n "$t" ] || continue
+  if apt-get install -y -q --no-install-recommends "$t" </dev/null >/dev/null 2>&1; then
+    ok=$((ok+1)); echo "  ok:      $t"
+  else
+    skipped=$((skipped+1)); echo "  SKIPPED: $t"; echo "$t" >> "$SKIP"
+  fi
+done
+echo "HOPEUP tools: ${ok} installed, ${skipped} skipped."
+if [ "$skipped" -gt 0 ]; then
+  echo "Skipped packages (see /var/log/hopeup-skipped.txt): $(tr '\n' ' ' < "$SKIP")"
+fi
+exit 0

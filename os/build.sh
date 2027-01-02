@@ -120,9 +120,21 @@ done
 
 echo "==> Building image (needs lots of disk + network; 20–60+ min)"
 lb build 2>&1 | tee "${DIST}/build-${VER}.log"
+LB_RC=${PIPESTATUS[0]}
 
 ISO=$(ls -1 live-image-*.hybrid.iso 2>/dev/null | head -1 || true)
-[ -n "${ISO}" ] || { echo "No ISO produced — see dist/build-${VER}.log"; exit 1; }
+if [ "${LB_RC}" -ne 0 ] || [ -z "${ISO}" ]; then
+  echo
+  echo "################################################################"
+  echo "##  BUILD FAILED — no new ISO was produced.                   ##"
+  echo "##  Do NOT boot the VM: run-vm.sh would launch your OLD ISO.  ##"
+  echo "##  The cause is the LAST 'E:' line in:                       ##"
+  echo "##     dist/build-${VER}.log"
+  echo "##  (paste that line to HOPEUP support / Claude to fix it).   ##"
+  echo "################################################################"
+  grep -E "^E:|has no installation candidate|Unable to locate" "${DIST}/build-${VER}.log" | tail -5 || true
+  exit 1
+fi
 
 OUT="hopeup-os-${VER}-${ARCH}.hybrid.iso"
 mv "${ISO}" "${DIST}/${OUT}"
@@ -138,5 +150,9 @@ else
   echo "==> (set HOPEUP_GPG_KEY to sign SHA256SUMS)"
 fi
 
-echo "==> Done.  ISO: dist/${OUT}"
-echo "    Make a VM image:  ./make-vm.sh dist/${OUT}"
+echo
+echo "################################################################"
+echo "##  BUILD COMPLETED SUCCESSFULLY                              ##"
+echo "################################################################"
+echo "==> ISO: dist/${OUT}  ($(du -h "${DIST}/${OUT}" 2>/dev/null | cut -f1))"
+echo "    Next:  ./make-vm.sh dist/${OUT} && ./run-vm.sh"

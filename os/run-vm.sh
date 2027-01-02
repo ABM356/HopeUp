@@ -11,6 +11,13 @@ XRES="${VM_XRES:-1280}"; YRES="${VM_YRES:-720}"
 
 ISO="$(ls -t dist/hopeup-os-*-amd64.hybrid.iso 2>/dev/null | head -1 || true)"
 [ -n "$ISO" ] || { echo "No ISO in dist/ — run ./build.sh first."; exit 1; }
+# Make a stale ISO obvious — if it wasn't just built, you may be booting an old one.
+ISO_AGE_MIN=$(( ( $(date +%s) - $(stat -c %Y "$ISO" 2>/dev/null || echo 0) ) / 60 ))
+printf 'ISO: %s  (built %s min ago)\n' "$(basename "$ISO")" "$ISO_AGE_MIN"
+if [ "$ISO_AGE_MIN" -gt 180 ]; then
+  echo "  ⚠  This ISO is over 3h old. If you just ran build.sh, it likely FAILED"
+  echo "     (see the last 'E:' line in dist/build-*.log) and this is an OLD image."
+fi
 QCOW="$(ls -t dist/hopeup-os-*-amd64.qcow2 2>/dev/null | head -1 || true)"
 
 ACCEL=(); if [ -w /dev/kvm ]; then ACCEL=(-enable-kvm -cpu host); fi

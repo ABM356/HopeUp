@@ -26,6 +26,35 @@ dashboard(){
   printf "  ${C_P}hopeup help${C_0} ${C_M}for the full command list${C_0}\n"
 }
 
+# Self-test — run `hopeup doctor` and paste the output to get help fast.
+doctor(){
+  local P="${C_P}" R="${C_R}" M="${C_M}" Z="${C_0}" G=$'\033[38;2;80;230;130m'
+  printf "${C_B}${P}HOPEUP doctor${Z} — system self-test\n"; hr
+  pass(){ printf "  ${G}✔${Z} %s\n" "$1"; }
+  fail(){ printf "  ${R}x${Z} %s\n" "$1"; }
+  # 1) offline AI
+  if [ -n "$(hopeup-ai --cmd 'scan ports' test 2>/dev/null)" ]; then pass "offline AI responds (hopeup ai / do / chain)"; else fail "offline AI not responding"; fi
+  # 2) core tools
+  local have=0 miss="" t
+  for t in nmap sqlmap hydra ffuf msfconsole nxc tshark john hashcat tcpdump; do
+    if command -v "$t" >/dev/null 2>&1; then have=$((have+1)); else miss="$miss $t"; fi
+  done
+  printf "  core tools present: ${C_P}%s/10${Z}%s\n" "$have" "${miss:+   missing:$miss}"
+  # 3) packages the build skipped (best-effort installer)
+  if [ -s /var/log/hopeup-skipped.txt ]; then
+    printf "  ${R}build skipped:${Z} %s\n" "$(tr '\n' ' ' </var/log/hopeup-skipped.txt)"
+    printf "     add any with: ${C_P}hopeup install apt:NAME${Z}\n"
+  else pass "no packages were skipped at build time"; fi
+  # 4) login / ssh / clipboard / disk
+  [ -d /etc/lightdm/lightdm.conf.d ] && pass "login configured (LightDM)" || fail "LightDM config missing"
+  command -v sshd >/dev/null 2>&1 && pass "SSH present (ssh hopeup@localhost -p 2222 from host)" || fail "SSH not installed"
+  command -v spice-vdagent >/dev/null 2>&1 && pass "clipboard agent present" || fail "spice-vdagent missing"
+  local avail; avail=$(df -Pm / 2>/dev/null | awk 'NR==2{print $4}')
+  if [ -n "$avail" ] && [ "$avail" -lt 500 ]; then fail "low free space: ${avail} MB on /  (boot live with more RAM, or install to disk)"; else pass "free space OK (${avail:-?} MB on /)"; fi
+  hr
+  printf "  ${M}Paste this whole output to HOPEUP support / Claude if anything shows ${R}x${M}.${Z}\n"
+}
+
 # AI "lead" command: describe a goal, get back one exact command.
 hopeup_do(){
   local intent="$*"
@@ -72,6 +101,7 @@ USAGE
 case "${1:-}" in
   ""|dash|dashboard) dashboard ;;
   help|-h|--help)    usage ;;
+  doctor|check-system|selftest) doctor ;;
   chain|engage-chain|kill-chain) shift; exec hopeup-chain "$@" ;;
   arsenal|az)   shift; exec hopeup-arsenal "$@" ;;
   do|ask|suggest) shift; hopeup_do "$@" ;;
